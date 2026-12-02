@@ -51,15 +51,32 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const favouriteIds = await getFavouriteIds(supabase, user?.id);
+  // Search public storefront names as well as product names and descriptions.
+  // Keep the existing product visibility, category, price and sort filters unchanged.
+  let matchingListerIds: string[] = [];
+  let storefrontSearchError = null;
+  if (search) {
+    const { data: matchingStorefronts, error: lookupError } = await supabase
+      .from("lister_storefronts")
+      .select("user_id")
+      .ilike("business_name", `%${search}%`);
+    storefrontSearchError = lookupError;
+    if (!lookupError) matchingListerIds = [...new Set((matchingStorefronts ?? []).map(storefront => storefront.user_id))];
+  }
   let query = supabase.from("products").select("id, name, description, category_type, price, image_url, stock_quantity, lister_user_id, product_images(image_url, sort_order), product_variants(id, size, stock_quantity), lister_storefronts(business_name, delivery_option, delivery_charge, delivery_country)").eq("is_published", true);
-  if (search) query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+  if (search) {
+    const searchFilters = [`name.ilike.%${search}%`, `description.ilike.%${search}%`];
+    if (matchingListerIds.length) searchFilters.push(`lister_user_id.in.(${matchingListerIds.join(",")})`);
+    query = query.or(searchFilters.join(","));
+  }
   if (category) query = query.in("category_type", marketplaceCategoryValues(category));
   if (min !== null) query = query.gte("price", min);
   if (max !== null) query = query.lte("price", max);
   if (sort === "price-low") query = query.order("price", { ascending: true });
   else if (sort === "price-high") query = query.order("price", { ascending: false });
   else query = query.order("created_at", { ascending: false });
-  const { data: rawProducts, error } = await query;
+  const { data: rawProducts, error: productError } = await query;
+  const error = storefrontSearchError ?? productError;
   const products = rawProducts?.map(withProductCover);
   const hasFilters = Boolean(search || category || min !== null || max !== null);
   const resultsTitle = search ? `Results for “${search}”` : category || "Discover Christian brands";

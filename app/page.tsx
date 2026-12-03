@@ -42,13 +42,30 @@ export default async function HomePage() {
         <div className="home-verse-panel"><VerseOfTheDay hero /></div>
       </section>
 
+      <section className="home-discover" aria-labelledby="home-discover-title">
+        <div className="section-heading section-heading-split">
+          <div>
+            <p className="eyebrow">Find your next favourite</p>
+            <h2 id="home-discover-title">Browse by what you love.</h2>
+            <p>From everyday faith to meaningful gifts, explore Christian makers by category.</p>
+          </div>
+          <Link className="section-link inline-section-link" href="/marketplace">Browse everything <span aria-hidden="true">→</span></Link>
+        </div>
+        <div className="home-discover-links">
+          <Link href="/marketplace?category=Clothing+%26+Accessories"><span aria-hidden="true">✦</span><strong>Everyday faith</strong><small>Clothing &amp; accessories</small></Link>
+          <Link href="/marketplace?category=Gifts"><span aria-hidden="true">♡</span><strong>Thoughtful gifting</strong><small>Gifts with meaning</small></Link>
+          <Link href="/marketplace?category=Books+%26+Stationery"><span aria-hidden="true">✎</span><strong>Quiet-time finds</strong><small>Books &amp; stationery</small></Link>
+          <Link href="/marketplace?category=Home+%26+Living"><span aria-hidden="true">⌂</span><strong>Faith at home</strong><small>Home &amp; living</small></Link>
+        </div>
+      </section>
+
       {realProducts.length > 0 && <section className="home-products" aria-labelledby="home-products-title">
         <div className="section-heading section-heading-split">
           <div>
             <p className="eyebrow">Marketplace</p>
-            <h2 id="home-products-title">Made to be discovered.</h2>
+            <h2 id="home-products-title">Fresh finds from Christian creators.</h2>
           </div>
-          <Link className="section-link inline-section-link" href="/marketplace">See all products <span aria-hidden="true">→</span></Link>
+          <Link className="section-link inline-section-link" href="/marketplace">Discover more products <span aria-hidden="true">→</span></Link>
         </div>
 
         <div className="home-product-grid">

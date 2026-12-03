@@ -2461,3 +2461,14 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
   .home-discover-links a, .favourite-button.is-saved span { animation: none; transition: none; }
   .home-discover-links a:hover { transform: none; }
 }
+
+/* Customer discovery refinements — all static, with no visitor tracking. */
+.discovery-new-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 3px 8px; border-radius: 999px; border: 1px solid #91b5c7; background: #eef7fb; color: #264b61; font-size: .7rem; font-weight: 700; line-height: 1.3; vertical-align: middle; }
+.discovery-related { margin-top: 50px; }
+.discovery-related .marketplace-card-image { border-radius: 14px; overflow: hidden; }
+.discovery-review-info { margin-top: 34px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.discovery-review-info p { margin: 8px 0 0; }
+.discovery-empty { text-align: center; padding: clamp(26px, 5vw, 50px); }
+.discovery-empty-symbol { display: block; font-size: 2.4rem; color: var(--holyhub-blue-strong); margin: 0 auto 10px; }
+.discovery-empty-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 600px) { .discovery-related { margin-top: 28px; } .discovery-review-info { padding: 16px; } }

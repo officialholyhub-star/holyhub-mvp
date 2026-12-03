@@ -15,7 +15,7 @@ export default async function HomePage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: products, error: productsError } = await supabase
     .from("products")
-    .select("id, name, price, image_url, category_type, product_images(image_url, sort_order), lister_storefronts(business_name)")
+    .select("id, name, price, image_url, category_type, created_at, product_images(image_url, sort_order), lister_storefronts(business_name)")
     .eq("is_published", true)
     .order("created_at", { ascending: false })
     .limit(4);
@@ -77,7 +77,7 @@ export default async function HomePage() {
                   <Link href={`/products/${product.id}`}>
                     <div className="home-product-image">
                       {product.image_url ? <Image src={product.image_url} alt={product.name} width={600} height={600} unoptimized /> : <div className="product-placeholder">HolyHub</div>}
-                      <span>{productCategoryLabel(product.category_type)}</span>
+                      <span>{productCategoryLabel(product.category_type)}</span>{Number.isFinite(Date.parse(product.created_at)) && Date.now() - Date.parse(product.created_at) < 14 * 86400000 && <span className="discovery-new-badge">New</span>}
                     </div>
                   </Link>
                   <FavouriteButton productId={product.id} initialSaved={favouriteIds.has(product.id)} />

@@ -2439,3 +2439,25 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
   .listing-progress .row-actions { flex-wrap: wrap; }
   .listing-progress .button { white-space: normal; }
 }
+
+
+/* Discovery polish: no profiling, no fake urgency and no extra tracking. */
+.home-discover { margin: clamp(36px, 5vw, 72px) 0; }
+.home-discover .section-heading p:last-child { margin: 8px 0 0; }
+.home-discover-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.home-discover-links a { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: clamp(16px, 2.5vw, 28px); border: 1px solid var(--line); background: #fff; border-radius: 18px; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.home-discover-links a:nth-child(2n) { background: var(--holyhub-pink-soft); }
+.home-discover-links a:nth-child(2n + 1) { background: var(--holyhub-blue-soft); }
+.home-discover-links a > span { font-size: 1.5rem; color: var(--holyhub-blue-strong); }
+.home-discover-links a strong { color: var(--ink); font-size: 1rem; }
+.home-discover-links a small { color: var(--muted); font-size: .82rem; }
+.home-discover-links a:hover { transform: translateY(-3px); border-color: var(--holyhub-blue-strong); box-shadow: var(--shadow); }
+.home-discover-links a:focus-visible { outline: 3px solid var(--holyhub-blue-strong); outline-offset: 3px; }
+.favourite-button.is-saved span { display: inline-block; animation: holyhub-heart-pop .24s ease-out; }
+@keyframes holyhub-heart-pop { 0% { transform: scale(.82); } 65% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@media (max-width: 900px) { .home-discover-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .home-discover-links { gap: 9px; } .home-discover-links a { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-discover-links a, .favourite-button.is-saved span { animation: none; transition: none; }
+  .home-discover-links a:hover { transform: none; }
+}

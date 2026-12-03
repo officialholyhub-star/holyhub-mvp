@@ -63,7 +63,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
     storefrontSearchError = lookupError;
     if (!lookupError) matchingListerIds = [...new Set((matchingStorefronts ?? []).map(storefront => storefront.user_id))];
   }
-  let query = supabase.from("products").select("id, name, description, category_type, price, image_url, stock_quantity, lister_user_id, product_images(image_url, sort_order), product_variants(id, size, stock_quantity), lister_storefronts(business_name, delivery_option, delivery_charge, delivery_country)").eq("is_published", true);
+  let query = supabase.from("products").select("id, name, description, category_type, created_at, price, image_url, stock_quantity, lister_user_id, product_images(image_url, sort_order), product_variants(id, size, stock_quantity), lister_storefronts(business_name, delivery_option, delivery_charge, delivery_country)").eq("is_published", true);
   if (search) {
     const searchFilters = [`name.ilike.%${search}%`, `description.ilike.%${search}%`];
     if (matchingListerIds.length) searchFilters.push(`lister_user_id.in.(${matchingListerIds.join(",")})`);
@@ -120,7 +120,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
           {products.map((product) => {
             const storefront = Array.isArray(product.lister_storefronts) ? product.lister_storefronts[0] : product.lister_storefronts;
             return <article className="product-card marketplace-card" key={product.id}>
-              <div className="marketplace-card-media"><Link href={`/products/${product.id}`}><div className="marketplace-card-image">{product.image_url ? <Image src={product.image_url} alt={decodeDisplayText(product.name)} width={600} height={600} unoptimized /> : <div className="product-placeholder" aria-hidden="true">HolyHub</div>}<span>{productCategoryLabel(product.category_type)}</span></div></Link><FavouriteButton productId={product.id} initialSaved={favouriteIds.has(product.id)} /></div>
+              <div className="marketplace-card-media"><Link href={`/products/${product.id}`}><div className="marketplace-card-image">{product.image_url ? <Image src={product.image_url} alt={decodeDisplayText(product.name)} width={600} height={600} unoptimized /> : <div className="product-placeholder" aria-hidden="true">HolyHub</div>}<span>{productCategoryLabel(product.category_type)}</span>{Number.isFinite(Date.parse(product.created_at)) && Date.now() - Date.parse(product.created_at) < 14 * 86400000 && <span className="discovery-new-badge">New</span>}</div></Link><FavouriteButton productId={product.id} initialSaved={favouriteIds.has(product.id)} /></div>
               <Link href={`/products/${product.id}`}><div className="product-card-body">{storefront?.business_name && <p className="marketplace-lister" style={{ fontSize: ".85rem" }}>{storefront.business_name}</p>}<h3>{decodeDisplayText(product.name)}</h3><strong>£{Number(product.price).toFixed(2)}</strong></div></Link>
             </article>;
           })}

@@ -32,22 +32,22 @@ function fixture({ existing = [], failAt = -1, loseResponseAt = -1, skuLookupErr
     const query = {
       select() { return query; }, eq(key, value) { if (key === 'id') productId = value; else { assert.equal(key, table === 'products' ? 'lister_user_id' : 'user_id'); owner = value; } return query; },
       not() { return query; }, order() { return query; }, range(a, b) { begin = a; end = b; return query; },
-      maybeSingle: async () => ({ data: table === 'products' ? products.get(productId) ?? null : owner === 'lister-a' ? { user_id: owner } : null, error: null }),
-      then(resolve, reject) { assert.equal(owner, 'lister-a'); return Promise.resolve({ data: [...products.values()].filter(product => product.lister_user_id === owner && product.sku).slice(begin, end + 1), error: skuLookupError ? { code: '42501', message: 'internal schema detail' } : null }).then(resolve, reject); },
+      maybeSingle: async () => ({ data: table === 'products' ? products.get(productId) ?? null : owner === '11111111-1111-4111-8111-111111111111' ? { user_id: owner } : null, error: null }),
+      then(resolve, reject) { assert.equal(owner, '11111111-1111-4111-8111-111111111111'); return Promise.resolve({ data: [...products.values()].filter(product => product.lister_user_id === owner && product.sku).slice(begin, end + 1), error: skuLookupError ? { code: '42501', message: 'internal schema detail' } : null }).then(resolve, reject); },
     }; return query;
-  }, storage: { from: () => ({ getPublicUrl: path => ({ data: { publicUrl: `https://test.supabase.co/storage/v1/object/public/product-images/${path}` } }), upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) }, async rpc(name, args) {
+  }, storage: { from: () => ({ getPublicUrl: path => ({ data: { publicUrl: `/api/private-images/product-images-private/${path}` } }), upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) }, async rpc(name, args) {
     assert.equal(name, 'import_product_csv_row'); calls.push(args);
     assert.ok(!('lister_user_id' in args.p_product));
     assert.ok(!('is_published' in args.p_product));
     if (products.has(args.p_id)) return { data: 'already imported', error: null };
     if (calls.length - 1 === failAt && failures++ === 0) return { data: null, error: { code: 'XX000' } };
-    products.set(args.p_id, { id: args.p_id, sku: args.p_product.sku, lister_user_id: 'lister-a' });
+    products.set(args.p_id, { id: args.p_id, sku: args.p_product.sku, lister_user_id: '11111111-1111-4111-8111-111111111111' });
     if (calls.length - 1 === loseResponseAt && lostResponses++ === 0) throw new Error('Response lost');
     return { data: 'imported', error: null };
   } };
   const action = load('app/lister/products/bulk/actions.ts', {
     'node:crypto': { createHash }, 'next/cache': { revalidatePath() {} },
-    '@/lib/auth/require-user': { requireRole: async role => { assert.equal(role, 'lister'); return { supabase, user: { id: 'lister-a' } }; } },
+    '@/lib/auth/require-user': { requireRole: async role => { assert.equal(role, 'lister'); return { supabase, user: { id: '11111111-1111-4111-8111-111111111111' } }; } },
     '@/lib/product-csv': { validateProductCsv },
     '@/lib/bulk-product-images': loadTypescript('lib/bulk-product-images.ts', {
       './remote-product-image': { RemoteImageError: Error, downloadProductImage: async url => {
@@ -106,7 +106,7 @@ test('malformed rows report column counts and malformed quoting prevents every w
   assert.equal(f.calls.length, 0);
 });
 test('existing SKU blocks same lister but another lister can use the same SKU', async () => {
-  const f = fixture({ existing: [{ id: 'existing', lister_user_id: 'lister-a', sku: 'book-1' }, { id: 'foreign', lister_user_id: 'lister-b', sku: 'SHARED' }] });
+  const f = fixture({ existing: [{ id: 'existing', lister_user_id: '11111111-1111-4111-8111-111111111111', sku: 'book-1' }, { id: 'foreign', lister_user_id: 'lister-b', sku: 'SHARED' }] });
   const state = await f.run(csv([row(), row({ SKU: 'shared' })]));
   assert.ok(state.rows[0].errors.some(error => error.includes('existing products'))); assert.ok(state.rows[1].product);
 });
@@ -122,7 +122,7 @@ test('Apparel uses all six existing relational sizes and non-Apparel uses produc
 test('remote image links become owned gallery URLs rather than product payload URLs', async () => {
   const f = fixture(); const result = await f.run(csv([row({ 'Image 1 URL': 'https://example.com/photo.jpg' })]), true);
   assert.ok(result.rows[0].warnings[0].includes('downloaded')); assert.ok(!('image_url' in f.calls[0].p_product));
-  assert.match(f.calls[0].p_images[0], /\/product-images\/lister-a\//);
+  assert.match(f.calls[0].p_images[0], /\/product-images\/11111111-1111-4111-8111-111111111111\//);
   for (const image of ['javascript:alert(1)', 'file:///tmp/photo', 'not-a-url']) assert.ok(validateProductCsv(csv([row({ 'Image 1 URL': image })]))[0].errors.some(error => error.includes('Image 1 URL')));
 });
 test('legacy Image URL headings are accepted as Image 1; new image columns preserve order', () => {
@@ -140,7 +140,7 @@ test('legacy template Image URL imports into the atomic gallery RPC', async () =
   const legacy = LEGACY_CSV_COLUMNS.map(column => ({ 'Product name': 'Book', Description: 'Description', Price: '5', 'Stock quantity': '2', Category: 'Books', 'Image URL': 'https://images.example.com/book.jpg' })[column] ?? '');
   const result = await f.run(buildCsv(LEGACY_CSV_COLUMNS, [legacy]), true);
   assert.equal(result.results[0].status, 'imported'); assert.equal(f.calls[0].p_images.length, 1);
-  assert.match(f.calls[0].p_images[0], /\/product-images\/lister-a\//);
+  assert.match(f.calls[0].p_images[0], /\/product-images\/11111111-1111-4111-8111-111111111111\//);
 });
 test('one failed remote image row does not block other valid rows', async () => {
   const f = fixture(); const result = await f.run(csv([
@@ -159,7 +159,7 @@ test('partial failure and lost response retry without duplicating completed rows
 });
 test('ownership fields are ignored and database function forces private drafts under existing RLS', async () => {
   const f = fixture(); await f.run(csv([row()]), true, { lister_user_id: 'lister-b', is_published: 'true', review_status: 'approved', product_id: 'foreign' });
-  assert.ok([...f.products.values()].every(product => product.lister_user_id === 'lister-a'));
+  assert.ok([...f.products.values()].every(product => product.lister_user_id === '11111111-1111-4111-8111-111111111111'));
   const sql = fs.readFileSync('supabase/migrations/020_bulk_product_csv.sql', 'utf8');
   assert.match(sql, /security invoker/); assert.match(sql, /p_id, auth.uid\(\)/); assert.match(sql, /null, false/); assert.match(sql, /perform public.save_product_variants/); assert.match(sql, /from public, anon/);
   const policies = fs.readFileSync('supabase/migrations/008_product_review_workflow.sql', 'utf8');

@@ -54,7 +54,7 @@ function fixture({ existing = [], failAt = -1, loseResponseAt = -1, skuLookupErr
         if (url.includes('failed-image')) throw new Error('could not be downloaded.');
         return { bytes: Buffer.from('fixture'), contentType: 'image/jpeg', extension: 'jpg' };
       } },
-      './product-images': { ownedProductImagePath: (url, userId) => url.split(`/product-images/${userId}/`)[1] ? `${userId}/${url.split(`/product-images/${userId}/`)[1]}` : null },
+      './product-images': { ownedProductImagePath: (url, userId) => url.split(`/product-images-private/${userId}/`)[1] ? `${userId}/${url.split(`/product-images-private/${userId}/`)[1]}` : null },
     }),
   }).processProductCsv;
   async function run(text, confirm = false, extras = {}) {

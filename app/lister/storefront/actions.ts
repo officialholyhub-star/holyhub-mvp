@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/require-user";
+import { parsePrivateImageReference, PRIVATE_LOGO_BUCKET } from "@/lib/private-images";
 import { onboardingCookie } from "@/lib/lister-onboarding";
 import { applicationCategoryValue } from "@/lib/application-categories";
 import { dispatchValidationError } from "@/lib/dispatch-timeframe";
@@ -20,21 +21,20 @@ function parseDeliveryCharge(value: string) {
   return Number.isFinite(charge) && charge >= 0 ? charge : null;
 }
 
-const LISTER_LOGO_BUCKET = "lister-logos";
-
 function ownedListerLogoPath(imageUrl: string, userId: string) {
+  const privateAsset = parsePrivateImageReference(imageUrl);
+  if (privateAsset) return privateAsset.bucket === PRIVATE_LOGO_BUCKET && privateAsset.ownerId === userId
+    ? { bucket: PRIVATE_LOGO_BUCKET as string, path: privateAsset.path } : null;
   try {
     const image = new URL(imageUrl);
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (!supabaseUrl || image.origin !== new URL(supabaseUrl).origin) return null;
-    const prefix = `/storage/v1/object/public/${LISTER_LOGO_BUCKET}/${userId}/`;
+    const origin = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!origin || image.origin !== new URL(origin).origin) return null;
+    const prefix = "/storage/v1/object/public/lister-logos/" + userId + "/";
     if (!image.pathname.startsWith(prefix)) return null;
     const filename = decodeURIComponent(image.pathname.slice(prefix.length));
-    if (!filename || filename.includes("/") || filename.includes("\\")) return null;
-    return `${userId}/${filename}`;
-  } catch {
-    return null;
-  }
+    if (!filename || filename.includes("/") || filename.includes("\\") || filename === "." || filename === "..") return null;
+    return { bucket: "lister-logos", path: userId + "/" + filename };
+  } catch { return null; }
 }
 
 async function removeOwnedListerLogo(
@@ -42,10 +42,10 @@ async function removeOwnedListerLogo(
   imageUrl: string,
   userId: string,
 ) {
-  const path = ownedListerLogoPath(imageUrl, userId);
-  if (!path) return;
+  const owned = ownedListerLogoPath(imageUrl, userId);
+  if (!owned) return;
   try {
-    const { error } = await supabase.storage.from(LISTER_LOGO_BUCKET).remove([path]);
+    const { error } = await supabase.storage.from(owned.bucket).remove([owned.path]);
     if (error) console.error("Lister logo cleanup failed", { code: error.name, message: error.message });
   } catch (error) {
     console.error("Lister logo cleanup failed", error);

@@ -6,6 +6,7 @@ import { webcrypto } from 'node:crypto';
 import { setImmediate as flush } from 'node:timers/promises';
 import ts from 'typescript';
 import * as runtime from 'react/jsx-runtime';
+import { loadTypescript } from './helpers/load-typescript.mjs';
 import * as images from '../lib/product-images.ts';
 import * as variants from '../lib/product-variants.ts';
 import * as categories from '../lib/product-categories.ts';

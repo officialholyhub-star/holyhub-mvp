@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { privateImageReference, PRIVATE_PRODUCT_BUCKET } from "@/lib/private-images";
 import { MAX_PRODUCT_IMAGES, moveProductImage, orderedProductImages, ownedProductImagePath, type ProductImage } from "@/lib/product-images";
 import styles from "./product-image-uploader.module.css";
 
-const BUCKET = "product-images";
+const BUCKET = PRIVATE_PRODUCT_BUCKET;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 
@@ -49,7 +50,7 @@ export function ProductImageUploader({ userId, initialImageUrl, initialImages, o
         const client = createClient(); const path = `${userId}/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
         const { error: uploadError } = await client.storage.from(BUCKET).upload(path, file, { cacheControl: "31536000", contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
-        const url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+        const url = privateImageReference(BUCKET, userId, path.slice(userId.length + 1));
         temporary.current.add(url);
         if (replaceAt !== null) { const previous = next[replaceAt]; next[replaceAt] = url; await discardTemporary(previous); }
         else next.push(url);

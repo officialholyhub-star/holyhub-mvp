@@ -122,7 +122,7 @@ test('Apparel uses all six existing relational sizes and non-Apparel uses produc
 test('remote image links become owned gallery URLs rather than product payload URLs', async () => {
   const f = fixture(); const result = await f.run(csv([row({ 'Image 1 URL': 'https://example.com/photo.jpg' })]), true);
   assert.ok(result.rows[0].warnings[0].includes('downloaded')); assert.ok(!('image_url' in f.calls[0].p_product));
-  assert.match(f.calls[0].p_images[0], /\/product-images\/11111111-1111-4111-8111-111111111111\//);
+  assert.match(f.calls[0].p_images[0], /\/product-images-private\/11111111-1111-4111-8111-111111111111\//);
   for (const image of ['javascript:alert(1)', 'file:///tmp/photo', 'not-a-url']) assert.ok(validateProductCsv(csv([row({ 'Image 1 URL': image })]))[0].errors.some(error => error.includes('Image 1 URL')));
 });
 test('legacy Image URL headings are accepted as Image 1; new image columns preserve order', () => {
@@ -140,7 +140,7 @@ test('legacy template Image URL imports into the atomic gallery RPC', async () =
   const legacy = LEGACY_CSV_COLUMNS.map(column => ({ 'Product name': 'Book', Description: 'Description', Price: '5', 'Stock quantity': '2', Category: 'Books', 'Image URL': 'https://images.example.com/book.jpg' })[column] ?? '');
   const result = await f.run(buildCsv(LEGACY_CSV_COLUMNS, [legacy]), true);
   assert.equal(result.results[0].status, 'imported'); assert.equal(f.calls[0].p_images.length, 1);
-  assert.match(f.calls[0].p_images[0], /\/product-images\/11111111-1111-4111-8111-111111111111\//);
+  assert.match(f.calls[0].p_images[0], /\/product-images-private\/11111111-1111-4111-8111-111111111111\//);
 });
 test('one failed remote image row does not block other valid rows', async () => {
   const f = fixture(); const result = await f.run(csv([

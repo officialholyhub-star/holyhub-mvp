@@ -1,3 +1,5 @@
+import { parsePrivateImageReference, PRIVATE_PRODUCT_BUCKET } from "./private-images";
+
 export const MAX_PRODUCT_IMAGES = 5;
 export type ProductImage = { image_url: string; sort_order: number };
 
@@ -7,6 +9,8 @@ export function orderedProductImages(images: readonly ProductImage[] | null | un
 }
 
 export function ownedProductImagePath(imageUrl: string, userId: string, supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  const privateAsset = parsePrivateImageReference(imageUrl);
+  if (privateAsset) return privateAsset.bucket === PRIVATE_PRODUCT_BUCKET && privateAsset.ownerId === userId ? privateAsset.path : null;
   try {
     const image = new URL(imageUrl);
     if (!supabaseUrl || image.origin !== new URL(supabaseUrl).origin) return null;

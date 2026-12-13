@@ -75,24 +75,9 @@ begin
     or cardinality(p_images) <> (select count(distinct url) from unnest(p_images) url)
     or exists (select 1 from unnest(p_images) url where url is null or char_length(url) not between 1 and 500
       or (not (url = any(previous_images)) and (url !~ (
-        '^https?://[^/]+/storage/v1/object/public/product-images/' || auth.uid()::text || '/[A-Za-z0-9_.-]+))
-    or (product_row.is_published and cardinality(p_images) = 0) then
-    raise exception 'Choose up to five owned images; submission requires an image.';
-  end if;
-  if previous_images is distinct from p_images then
-    -- Capture the old gallery before replacing rows, including changes beyond
-    -- the cover. The existing trigger retains the first approved snapshot.
-    update public.products set image_url = p_images[1], gallery_revision = gallery_revision + 1,
-      updated_at = now() where id = p_product_id;
-  end if;
-  delete from public.product_images where product_id = p_product_id;
-  insert into public.product_images(product_id, image_url, sort_order)
-  select p_product_id, url, ordinal - 1 from unnest(p_images) with ordinality as images(url, ordinal);
-end;
-$function$
-)
+        '^https?://[^/]+/storage/v1/object/public/product-images/' || auth.uid()::text || '/[A-Za-z0-9_.-]+$')
         AND url !~ (
-        '^/api/private-images/product-images-private/' || auth.uid()::text || '/[A-Za-z0-9_.-]+))
+        '^/api/private-images/product-images-private/' || auth.uid()::text || '/[A-Za-z0-9_.-]+$'))))
     or (product_row.is_published and cardinality(p_images) = 0) then
     raise exception 'Choose up to five owned images; submission requires an image.';
   end if;
@@ -106,20 +91,4 @@ $function$
   insert into public.product_images(product_id, image_url, sort_order)
   select p_product_id, url, ordinal - 1 from unnest(p_images) with ordinality as images(url, ordinal);
 end;
-$function$
-))))
-    or (product_row.is_published and cardinality(p_images) = 0) then
-    raise exception 'Choose up to five owned images; submission requires an image.';
-  end if;
-  if previous_images is distinct from p_images then
-    -- Capture the old gallery before replacing rows, including changes beyond
-    -- the cover. The existing trigger retains the first approved snapshot.
-    update public.products set image_url = p_images[1], gallery_revision = gallery_revision + 1,
-      updated_at = now() where id = p_product_id;
-  end if;
-  delete from public.product_images where product_id = p_product_id;
-  insert into public.product_images(product_id, image_url, sort_order)
-  select p_product_id, url, ordinal - 1 from unnest(p_images) with ordinality as images(url, ordinal);
-end;
-$function$
-;
+$function$;

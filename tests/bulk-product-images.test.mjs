@@ -6,7 +6,7 @@ const { withProductCover, orderedProductImages, ownedProductImagePath } = loadTy
 const baseUrl = 'https://test.supabase.co';
 class RemoteImageError extends Error {}
 function fixture({ count = 1, failDownload = 0, failUpload = 0, failDb = false, loseResponse = false, uncertain = false, race = false, cleanupFailures = 0 } = {}) {
-  const files = new Map([['someone-else/saved.png', 'saved'], ['lister-a/existing.png', 'saved']]);
+  const files = new Map([['someone-else/saved.png', 'saved'], ['11111111-1111-4111-8111-111111111111/existing.png', 'saved']]);
   const products = new Map(); const uploads = []; const removed = []; let downloads = 0; let calls = 0; let removeCalls = 0;
   const row = { row: 2, product: { name: 'Book', description: 'Description', category_type: 'Books', sku: 'BOOK-1', price: 5, stock_quantity: 2, sizes: [], stockQuantities: [] }, errors: [], warnings: [], imageUrls: Array.from({ length: count }, (_, i) => `https://images.example.com/${i}.png`) };
   const storage = {
@@ -19,7 +19,7 @@ function fixture({ count = 1, failDownload = 0, failUpload = 0, failDb = false, 
     async remove(paths) {
       removeCalls++;
       if (removeCalls <= cleanupFailures) return { error: { message: 'temporary storage failure' } };
-      for (const path of paths) { assert.ok(uploads.includes(path)); assert.ok(path.startsWith('lister-a/')); removed.push(path); files.delete(path); }
+      for (const path of paths) { assert.ok(uploads.includes(path)); assert.ok(path.startsWith('11111111-1111-4111-8111-111111111111/')); removed.push(path); files.delete(path); }
       return { error: null };
     },
   };
@@ -47,13 +47,13 @@ function fixture({ count = 1, failDownload = 0, failUpload = 0, failDb = false, 
     } },
     './product-images': { ownedProductImagePath: (url, userId) => ownedProductImagePath(url, userId, baseUrl) },
   });
-  return { run: () => importBulkProductRow(supabase, 'lister-a', 'stable-id', row), files, products, uploads, removed, metrics: () => ({ downloads, calls, removeCalls }) };
+  return { run: () => importBulkProductRow(supabase, '11111111-1111-4111-8111-111111111111', 'stable-id', row), files, products, uploads, removed, metrics: () => ({ downloads, calls, removeCalls }) };
 }
 for (const count of [1, 5]) test(`imports ${count} owned images ordered with first as cover, remains Draft and uses normal gallery helpers`, async () => {
   const f = fixture({ count }); const result = await f.run(); assert.equal(result.status, 'imported');
   const product = f.products.get('stable-id'); assert.equal(product.is_published, false); assert.equal(product.review_status, 'draft');
   assert.equal(product.product_images.length, count); assert.equal(withProductCover(product).image_url, product.product_images[0].image_url);
-  assert.deepEqual([...orderedProductImages(product.product_images, product.image_url)], f.uploads.map(path => `https://test.supabase.co/storage/v1/object/public/product-images/${path}`));
+  assert.deepEqual([...orderedProductImages(product.product_images, product.image_url)], f.uploads.map(path => `/api/private-images/product-images-private/${path}`));
   f.uploads.forEach((path, i) => assert.equal(f.files.get(path).toString(), `https://images.example.com/${i}.png`));
 });
 test('exact retry avoids duplicate products, gallery rows, downloads and storage uploads', async () => {

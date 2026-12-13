@@ -3,9 +3,10 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { privateImageReference, PRIVATE_LOGO_BUCKET } from "@/lib/private-images";
 import styles from "./brand-logo-uploader.module.css";
 
-const BUCKET = "lister-logos";
+const BUCKET = PRIVATE_LOGO_BUCKET;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -61,7 +62,7 @@ export function BrandLogoUploader({ userId, initialLogoUrl, onUploadingChange }:
       });
       if (uploadError) throw uploadError;
 
-      const publicUrl = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      const publicUrl = privateImageReference(BUCKET, userId, path.slice(userId.length + 1));
       URL.revokeObjectURL(localPreview);
       setLogoUrl(publicUrl);
       setPreviewUrl(publicUrl);

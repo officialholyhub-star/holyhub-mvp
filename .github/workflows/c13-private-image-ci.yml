@@ -1,0 +1,29 @@
+name: C13 Private Image Branch Checks
+
+on:
+  push:
+    branches:
+      - alea/c13-private-image-prep-20261213
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ueqwzpuiuidihzhtbmvo.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_gqqRT-QTD1D1gAWLWr5Wig_LNMx7B44
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/*.test.mjs
+      - run: npm run lint
+      - run: npm run build

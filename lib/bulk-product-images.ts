@@ -5,8 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CsvRow } from "./product-csv";
 import { downloadProductImage, RemoteImageError } from "./remote-product-image";
 import { ownedProductImagePath } from "./product-images";
+import { privateImageReference, PRIVATE_PRODUCT_BUCKET } from "./private-images";
 
-const BUCKET = "product-images";
+const BUCKET = PRIVATE_PRODUCT_BUCKET;
 type Result = { status: "imported" | "already imported" | "failed"; message?: string };
 
 export async function importBulkProductRow(supabase: SupabaseClient, userId: string, id: string, row: CsvRow): Promise<Result> {
@@ -34,7 +35,7 @@ export async function importBulkProductRow(supabase: SupabaseClient, userId: str
     for (const url of row.imageUrls) {
       const image = await downloadProductImage(url);
       const path = `${userId}/${randomUUID()}.${image.extension}`;
-      const publicUrl = storage.getPublicUrl(path).data.publicUrl;
+      const publicUrl = privateImageReference(BUCKET, userId, path.slice(userId.length + 1));
       if (publicUrl.length > 500 || ownedProductImagePath(publicUrl, userId) !== path) throw new Error("Invalid storage path");
       newPaths.push(path);
       const { error } = await storage.upload(path, image.bytes, {

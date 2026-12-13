@@ -24,7 +24,7 @@ function fixture({ count = 1, failDownload = 0, failUpload = 0, failDb = false, 
     },
   };
   const supabase = {
-    storage: { from: bucket => { assert.equal(bucket, 'product-images'); return storage; } },
+    storage: { from: bucket => { assert.equal(bucket, 'product-images-private'); return storage; } },
     from(table) {
       assert.equal(table, 'products'); const q = { select() { return q; }, eq() { return q; }, async maybeSingle() { return { data: products.get('stable-id') ?? null, error: null }; } }; return q;
     },

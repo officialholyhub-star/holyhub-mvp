@@ -24,6 +24,8 @@ export default async function AdminPage() {
 
   const readinessUnavailable = Boolean(applications.error || roles.error || shops.error || products.error);
   const readiness = readinessUnavailable ? null : listerReadiness(applications.data ?? [], roles.data ?? [], shops.data ?? [], products.data ?? []);
+  const readinessMax = Math.max(readiness?.total ?? 0, 1);
+  const shopsSaved = readiness ? readiness.total - readiness.setupNeeded : 0;
   return (
     <section className="admin-workspace">
       <div className="admin-workspace-header">
@@ -63,7 +65,18 @@ export default async function AdminPage() {
           <p>{result.error || result.count == null ? "Count could not be loaded. Refresh to try again." : "Lister portions with this recorded fulfilment status. A customer order may include several portions."}</p><span className="admin-card-link">View order portions →</span>
         </Link>)}
         <Link className="admin-overview-card" href="/admin/products?status=rejected"><span className="admin-card-kicker">Returned products</span><strong>{returned.error || returned.count == null ? "Unavailable" : returned.count}</strong><h2>Changes requested from listers</h2><p>{returned.error || returned.count == null ? "Count could not be loaded. Refresh to try again." : "View existing feedback. These products need lister edits before another review."}</p><span className="admin-card-link">View returned products →</span></Link>
-        <Link className="admin-overview-card" href="/admin/listers"><span className="admin-card-kicker">Lister readiness</span><strong>{readiness ? readiness.total : "Unavailable"}</strong><h2>Approved applications / lister access</h2>{readiness ? <p>{readiness.setupNeeded} need shop setup · {readiness.notLive} shops have no live products · {readiness.live} shops have live products</p> : <p>Readiness could not be loaded. Refresh to try again.</p>}<span className="admin-card-link">View listers →</span></Link>
+        <Link className="admin-overview-card" href="/admin/listers">
+          <span className="admin-card-kicker">Lister readiness</span><strong>{readiness ? readiness.total : "Unavailable"}</strong><h2>Approved applications / lister access</h2>
+          {readiness ? <>
+            <p>{readiness.setupNeeded} need shop setup · {readiness.notPrepared} saved shops need an approved product</p>
+            <div className="admin-lister-readiness">
+              <div className="admin-lister-readiness-metric"><span>Shop profiles saved</span><strong>{shopsSaved}/{readiness.total}</strong><progress value={shopsSaved} max={readinessMax} aria-label={`${shopsSaved} of ${readiness.total} lister shop profiles saved`} /></div>
+              <div className="admin-lister-readiness-metric"><span>Approved products prepared</span><strong>{readiness.prepared}/{readiness.total}</strong><progress value={readiness.prepared} max={readinessMax} aria-label={`${readiness.prepared} of ${readiness.total} listers have prepared approved products`} /></div>
+            </div>
+            <p className="muted-small">Individual verification, dispatch and Terms status is available in Listers.</p>
+          </> : <p>Readiness could not be loaded. Refresh to try again.</p>}
+          <span className="admin-card-link">View listers →</span>
+        </Link>
         <Link className="admin-overview-card" href="/admin/analytics"><span className="admin-card-kicker">Launch measurement</span><strong>Core</strong><h2>Checkout & order metrics</h2><p>Check recorded checkout conversion, order value, commission, Stripe fee coverage and fulfilment states.</p><span className="admin-card-link">Open launch metrics →</span></Link>
       </div>
       <p className="muted-small">Refund tools are not available here. This overview does not detect overdue orders or refund issues.</p>

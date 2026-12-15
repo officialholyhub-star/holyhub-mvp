@@ -1827,6 +1827,10 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
 .admin-overview-card p { margin: 0; font-size: .9rem; }
 .admin-card-link { margin-top: auto; padding-top: 24px; color: var(--ink); font-size: .85rem; font-weight: 900; }
 .admin-card-link span { color: var(--holyhub-blue-strong); }
+.admin-lister-readiness { display: grid; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.admin-lister-readiness-metric { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; color: var(--muted); font-size: .8rem; }
+.admin-lister-readiness-metric strong { color: var(--ink); }
+.admin-lister-readiness-metric progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: var(--holyhub-blue-strong); }
 .product-review-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; }
 .product-review-image { width: 150px; height: 150px; border-radius: 12px; object-fit: cover; }
 .admin-review-image-button { align-self: start; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: zoom-in; }
@@ -2419,9 +2423,6 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
 .lister-order-card.order-tone-progress { background: #fff9eb; border-color: #b9913c; }
 .lister-order-card.order-tone-urgent { background: #fff1f1; border-color: #ba5353; }
 .lister-order-card.order-tone-complete { background: #dcefe2; border-color: #568765; }
-.lister-welcome-dialog { width: min(92vw, 520px); max-height: 90dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 24px; padding: clamp(20px, 5vw, 36px); color: var(--ink); }
-.lister-welcome-dialog::backdrop { background: rgb(20 30 40 / 40%); }
-.lister-welcome-dialog li { margin: 12px 0; }
 .customer-order-card { background: #fff; }
 .customer-seller-order:has(.status-packed), .customer-seller-order:has(.status-dispatched) { background: #fff9eb; border: 1px solid #b9913c; border-radius: 12px; padding: 16px; }
 .customer-seller-order:has(.status-delivered) { background: #dcefe2; border: 1px solid #568765; border-radius: 12px; padding: 16px; }

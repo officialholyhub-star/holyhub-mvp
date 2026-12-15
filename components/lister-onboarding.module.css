@@ -29,4 +29,34 @@
 .info { padding: 18px 22px; border: 1px solid var(--holyhub-pink); border-radius: var(--radius); background: var(--holyhub-pink-soft); color: var(--ink); line-height: 1.6; }
 .reviewImages { display:flex; gap:16px; flex-wrap:wrap; }
 .reviewImages img { width: min(100%, 200px); height:200px; object-fit:contain; border-radius:var(--radius); background:var(--white); }
+.welcomeHero { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.6fr); align-items:center; gap:clamp(24px,5vw,56px); overflow:hidden; margin:0 0 30px; padding:clamp(26px,5vw,52px); border:1px solid rgba(111,148,176,.24); border-radius:28px; background:radial-gradient(circle at 88% 18%,rgba(252,208,205,.72) 0 12%,transparent 12.5%),linear-gradient(125deg,#fff 0%,#eef5fa 65%,#fff4f3 100%); box-shadow:0 18px 48px rgba(58,82,99,.09); }
+.welcomeHero h1 { max-width:760px; margin:0 0 14px; font-size:clamp(2rem,4.7vw,3.8rem); line-height:1.04; letter-spacing:-.045em; }
+.welcomeHero p { max-width:620px; }
+.welcomeHero > div > p:last-of-type { margin-bottom:0; }
+.welcomeHeroAside { padding:24px; border:1px solid rgba(252,208,205,.9); border-radius:22px; background:rgba(255,255,255,.82); box-shadow:0 10px 24px rgba(58,82,99,.05); }
+.welcomeHeroAside span { color:var(--holyhub-blue-strong); font-size:.78rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.welcomeHeroAside strong { display:block; margin-top:12px; font-size:1.35rem; line-height:1.25; }
+.welcomeHeroAside p { margin-bottom:0; font-size:.92rem; }
+.welcomeHeroActions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+.checklist { margin:28px 0; padding:clamp(20px,4vw,36px); border:1px solid var(--line); border-radius:24px; background:rgba(255,255,255,.88); box-shadow:0 12px 32px rgba(58,82,99,.055); }
+.checklistHeader { display:flex; justify-content:space-between; align-items:end; gap:18px; }
+.checklistHeader h2 { margin:0; font-size:clamp(1.35rem,3vw,1.8rem); }
+.checklistCount { flex:none; padding:9px 13px; border-radius:999px; background:var(--holyhub-pink-soft); color:var(--ink); font-size:.85rem; }
+.checklist .progress { margin:20px 0 8px; }
+.checklistNote { margin:0 0 18px; font-size:.9rem; }
+.checklistItems { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.checklistLink { display:grid; grid-template-columns:42px minmax(0,1fr) minmax(170px,.7fr); align-items:center; gap:14px; min-height:82px; padding:14px 16px; border:1px solid var(--line); border-radius:16px; background:#fff; color:inherit; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+.checklistLink:hover { transform:translateY(-2px); border-color:rgba(111,148,176,.48); box-shadow:0 8px 20px rgba(58,82,99,.07); }
+.checklistNumber { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:var(--holyhub-blue-soft); color:#34536b; font-weight:800; }
+.checklistBody,.checklistRight { display:grid; gap:4px; min-width:0; }
+.checklistTitle { color:var(--ink); font-weight:800; }
+.checklistDetail { color:var(--muted); font-size:.88rem; line-height:1.45; }
+.checklistStatus { color:var(--muted); font-size:.79rem; line-height:1.4; font-weight:700; overflow-wrap:anywhere; }
+.checklistStatus[data-state="complete"] { color:#2e6b4f; }
+.checklistStatus[data-state="pending"] { color:#6b5b32; }
+.checklistStatus[data-state="attention"] { color:#9d2c2c; }
+.checklistAction { color:var(--holyhub-blue-strong); font-size:.84rem; font-weight:800; }
+.checklistLink:focus-visible { outline:3px solid var(--holyhub-blue-strong); outline-offset:3px; }
 @media(min-width:900px) { .shell { max-width:1200px; padding:48px 64px; } .shell .panel { font-size:1.08rem; } .shell .panel :global(.form) { max-width:900px; } .productShell { max-width:1100px; width:100%; margin:40px auto; } }
+@media(max-width:720px) { .welcomeHero { grid-template-columns:1fr; } .welcomeHeroAside { max-width:460px; } .checklistHeader { align-items:start; flex-direction:column; } .checklistLink { grid-template-columns:38px minmax(0,1fr); } .checklistRight { grid-column:2; } }
+@media(prefers-reduced-motion:reduce) { .checklistLink,.welcomeHero { transition:none; } .checklistLink:hover { transform:none; } }

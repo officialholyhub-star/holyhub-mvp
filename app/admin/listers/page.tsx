@@ -9,6 +9,8 @@ import { SUGGESTED_CATEGORY_PREFIX } from "@/lib/application-categories";
 import { formatRegisteredOffice, formatSellerAddress, formatServiceAddress, sellerEntityLabel, sellerLegalProfileComplete, SELLER_LEGAL_FIELDS, type SellerLegalProfile } from "@/lib/seller-legal";
 import { verifySellerLegalProfile } from "./actions";
 import styles from "@/components/lister-onboarding.module.css";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { aggregateStripeConnectStatuses, stripeConnectStatusLabel, type StripeConnectStatus } from "@/lib/stripe-connect";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,8 @@ type CurrentTerms = { version: string; content_sha256: string };
 export default async function AdminListersPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const params = await searchParams;
   const { supabase } = await requireRole("admin");
-  const [applications, shops, products, fulfilment, listerRoles, legalProfiles, currentTermsResult, termsAcceptances] = await Promise.all([
+  const admin = createAdminClient();
+  const [applications, shops, products, fulfilment, listerRoles, legalProfiles, currentTermsResult, termsAcceptances, stripeMappings] = await Promise.all([
     readAllRows(offset => supabase.from("lister_applications").select("id, user_id, business_name, contact_name, email, category_type, description, website_or_social, status").eq("status", "approved").order("business_name").order("id").range(offset, offset + 999)),
     readAllRows(offset => supabase.from("lister_storefronts").select("user_id, business_name, description, category_type, website_url, instagram_url, delivery_country, delivery_charge, dispatch_window, dispatch_custom_timeframe").order("user_id").range(offset, offset + 999)),
     readAllRows(offset => supabase.from("products").select("id, name, image_url, stock_quantity, lister_user_id, review_status, review_reason, is_published, updated_at").order("id").range(offset, offset + 999)),
@@ -26,7 +29,10 @@ export default async function AdminListersPage({ searchParams }: { searchParams:
     readAllRows(offset => supabase.from("seller_legal_profiles").select(SELLER_LEGAL_FIELDS).order("user_id").range(offset, offset + 999)),
     supabase.rpc("get_current_lister_terms"),
     readAllRows(offset => supabase.from("lister_terms_acceptances").select("user_id, terms_version, terms_sha256, accepted_at").order("user_id").range(offset, offset + 999)),
+    readAllRows(offset => admin.from("seller_stripe_connect_accounts").select("seller_user_id, connect_status").order("seller_user_id").range(offset, offset + 999)),
   ]);
+  const stripeCounts = aggregateStripeConnectStatuses(stripeMappings.data ?? []);
+  const stripeMap = new Map((stripeMappings.data ?? []).map(row => [row.seller_user_id, row.connect_status as StripeConnectStatus | null]));
   const currentTerms = (Array.isArray(currentTermsResult.data) ? currentTermsResult.data[0] : null) as CurrentTerms | null;
   const shopMap = new Map(shops.data?.map(shop => [shop.user_id, shop]));
   const legalMap = new Map((legalProfiles.data as SellerLegalProfile[] | null)?.map(profile => [profile.user_id, profile]) ?? []);
@@ -34,12 +40,21 @@ export default async function AdminListersPage({ searchParams }: { searchParams:
     .filter(row => currentTerms && row.terms_version === currentTerms.version && row.terms_sha256 === currentTerms.content_sha256)
     .map(row => row.user_id));
   const directory = adminListerDirectory(applications.data ?? [], shops.data ?? [], listerRoles.data ?? []);
-  const loadError = applications.error || shops.error || products.error || listerRoles.error || legalProfiles.error || currentTermsResult.error || termsAcceptances.error;
+  const loadError = applications.error || shops.error || products.error || listerRoles.error || legalProfiles.error || currentTermsResult.error || termsAcceptances.error || stripeMappings.error;
 
   return <section className="admin-review-page">
     <p className="eyebrow">HolyHub admin</p><h1>Listers & shop readiness</h1><p>Shop setup, seller verification, Lister Terms acceptance and product visibility for accepted listers.</p>
     <nav className="admin-tabs" aria-label="Admin workspace"><a href="/admin/orders">Orders</a><Link href="/admin">Overview</Link><Link href="/admin/applications">Lister Applications</Link><Link href="/admin/listers" className="is-active" aria-current="page">Listers</Link><Link href="/admin/products">Product Listings</Link></nav>
     {params.error && <p className="notice notice-error" role="alert">{params.error}</p>}{params.message && <p className="notice notice-success" role="status">{params.message}</p>}
+    {!stripeMappings.error && <section className={styles.checklist} aria-labelledby="stripe-status-counts">
+      <p className="eyebrow">Stripe seller setup</p>
+      <h2 id="stripe-status-counts">Aggregated payment setup counts</h2>
+      <div className={styles.grid}>
+        {(["not_started","incomplete","under_review","needs_attention","ready"] as StripeConnectStatus[]).map(status =>
+          <div className={styles.tile} key={status}><strong>{stripeCounts[status]}</strong><p>{stripeConnectStatusLabel(status)}</p></div>
+        )}
+      </div>
+    </section>}
     {!currentTermsResult.error && !currentTerms && <p className="notice notice-info">The final reviewed Lister Terms version has not been activated yet. Customer sales remain fail-closed for every seller.</p>}
     {loadError ? <p className="notice notice-error" role="alert">Lister information could not be loaded. Please refresh to try again.</p> : <div className="review-list">{directory.map(application => {
       const shop = shopMap.get(application.user_id);
@@ -60,12 +75,14 @@ export default async function AdminListersPage({ searchParams }: { searchParams:
       const drafts = listings.filter(product => product.review_status === "draft").length;
       const outstanding = fulfilment.data?.filter(order => order.seller_user_id === application.user_id).length;
       const category = shop?.category_type ?? application.category_type;
+      const stripeStatus = stripeMap.get(application.user_id) ?? "not_started";
       return <article className="review-card" key={application.id}>
         <div className="review-card-header"><h2>{shop?.business_name ?? application.business_name}</h2><span className="status-pill">{readinessLabel} · {live ? `${live} live` : "No live products"}</span></div>
         <p>{application.contact_name || "Contact name not provided"} · {application.email ? <a href={`mailto:${application.email}`}>{application.email}</a> : "No application contact saved"}</p>
         <p><strong>{!shop ? "Shop setup needed" : !listings.length ? "Shop saved · Add first product" : live ? "Shop has live products" : "Shop saved · No live products"}</strong> · {listings.length} {listings.length === 1 ? "product" : "products"} · {live} live · {pending} awaiting review · {returned} returned for changes · {drafts} drafts</p>
         <p>{fulfilment.error ? "Outstanding order count unavailable" : `${outstanding ?? 0} lister order portions need preparing or dispatch`}</p>
         <ListerActivationSummary activation={activation} admin />
+        <p><strong>Stripe setup:</strong> {stripeConnectStatusLabel(stripeStatus)}</p>
         <Link href={`/admin/orders?lister=${application.user_id}`}>View this lister’s orders →</Link>
         <p className="muted-small">Account ID: {application.user_id}</p><details><summary>View lister information</summary><div className={styles.grid}>
           <section className={styles.tile}><h3 className="admin-section-heading">Application & contact</h3><dl><dt>Business name</dt><dd>{application.business_name}</dd><dt>Contact</dt><dd>{application.contact_name || "Not provided"}</dd><dt>Email</dt><dd>{application.email || "Not provided"}</dd><dt>{application.hasApplication ? "Application status" : "Lister access"}</dt><dd>{application.status}</dd><dt>Website / social</dt><dd>{application.website_or_social || "Not provided"}</dd><dt>About the business</dt><dd>{application.description || "Not provided"}</dd></dl></section>

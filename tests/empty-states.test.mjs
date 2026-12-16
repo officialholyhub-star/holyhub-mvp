@@ -96,7 +96,9 @@ test('admin orders distinguish genuinely empty, filters, pagination and failure'
   assert.match(html, /Orders could not be loaded/); assert.doesNotMatch(html, /No orders yet|No orders match/);
 });
 test('admin empty lister directory provides review applications action', async () => {
-  const html = await page('app/admin/listers/page.tsx', client({ data: [], error: null }));
+  const html = await page('app/admin/listers/page.tsx', client({ data: [], error: null }), {}, {
+    '@/lib/supabase/admin': { createAdminClient: () => client({ data: [], error: null }) },
+  });
   assert.match(html, /No approved listers yet/); assert.match(html, /Review applications/);
 });
 test('admin missing product links back to queue; failed counts never say zero waiting', async () => {

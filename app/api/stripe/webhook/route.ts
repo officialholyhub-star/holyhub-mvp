@@ -163,6 +163,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const shippingDetails = session.collected_information?.shipping_details;
+    const address = shippingDetails?.address;
     const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
     const admin = createAdminClient();
     const { data: orderId, error } = await admin.rpc("process_checkout_payment", {
@@ -172,7 +174,14 @@ export async function POST(request: Request) {
       p_amount_total: session.amount_total,
       p_currency: session.currency,
       p_payment_intent_id: paymentIntentId,
-      p_delivery_address: {}, // The database uses the immutable HolyHub checkout snapshot.
+      p_delivery_address: {
+        delivery_recipient_name: shippingDetails?.name ?? null,
+        delivery_address_line1: address?.line1 ?? null,
+        delivery_address_line2: address?.line2 ?? null,
+        delivery_city: address?.city ?? null,
+        delivery_postcode: address?.postal_code ?? null,
+        delivery_country: address?.country ?? null,
+      },
     });
     if (error) {
       console.error("Stripe checkout transaction failed", { ...context, status, code: error.code, reason: databaseFailureReason(error.code, error.message) });

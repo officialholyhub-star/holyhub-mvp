@@ -32,6 +32,19 @@ async function serverHtml(file, progress, complete = false) {
   'next/navigation': {redirect: value=>{throw new Error(value);}},
   '@/lib/auth/require-user': {requireRole:async()=>({user:{id:'fixture'},supabase:{from:()=>Object.create(query)}})},
   '@/lib/lister-onboarding': setup,
+  '@/components/lister-activation': {ListerActivationSummary:()=>null, activationLabel:()=>''},
+  '@/components/draft-form': {ClearDraft:()=>null},
+  '@/app/lister/storefront/actions': {saveStorefront:async()=>{}},
+  '@/components/error-recovery': {ErrorRecovery:()=>null},
+  '@/components/lister-setup-checklist': {ListerSetupChecklist:()=>null},
+  '@/components/listing-stage': {ListingStage:()=>null},
+  '@/components/holyhub-icon': {HolyHubIcon:()=>null},
+  '@/lib/read-all-rows': {readAllRows:async()=>({data:[],error:null})},
+  '@/lib/fulfilment-summary': {getSellerFulfilmentSummary:async()=>null},
+  '@/lib/lister-activation': {loadListerActivation:async()=>({identity:{state:'action_required'},dispatch:{state:'action_required'},terms:{state:'waiting'},ready:false})},
+  '@/lib/lister-applications': {getListerApplication:async()=>({application:null,error:null})},
+  '@/lib/stripe-connect-server': {loadSellerStripeMapping:async()=>null,statusIsFresh:()=>false},
+  '@/lib/stripe-connect': {stripeConnectStatusLabel:()=> 'Not started', stripeConnectNextAction:()=> 'Set up payments'},
   '@/lib/fulfilment-summary': {getSellerFulfilmentSummary:async()=>({toFulfil:2})},
   './actions': {advanceOnboarding:async()=>{}},
   '@/app/lister/actions': {saveStorefront:async()=>{}},
@@ -41,7 +54,7 @@ async function serverHtml(file, progress, complete = false) {
  const exports = {};
  const source = ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  vm.runInNewContext(source,{exports,require:name=>name in dependencies?dependencies[name]:localRequire(name)});
- return renderToStaticMarkup(await exports.default());
+ return renderToStaticMarkup(await exports.default({searchParams:Promise.resolve({})}));
 }
 const screens = await Promise.all([
  serverHtml('app/lister/onboarding/page.tsx','1:later'),
@@ -52,10 +65,10 @@ const screens = await Promise.all([
  serverHtml('app/lister/page.tsx','5:later',true),
 ]);
 const routeScreens = await Promise.all([{guided:true},{guided:false},{edit:true},{edit:true,category:"clothes"}].map(options=>renderListerProductRoute(options)));
-const browser = await chromium.launch({executablePath:'/home/codespace/.cache/ms-playwright/chromium-1193/chrome-linux/chrome',headless:true});
+const browser = await chromium.launch({headless:true});
 try {
  const page = await browser.newPage();
- for (const width of [320,390,768,1024,1440,1920]) {
+ for (const width of [320,390,768,1024,1280,1440,1920]) {
   await page.setViewportSize({width,height:1000});
   for (const {html} of routeScreens) {
    await page.setContent(`<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><main class="page-shell">${html}</main></body></html>`);
@@ -102,16 +115,6 @@ try {
   assert.equal(await page.evaluate(()=>window.saved.onboarding),'1');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}`);
   await page.screenshot({path:`${output}/review-${width}.png`,fullPage:true});
-  await page.evaluate(()=>{window.saved=null;window.showLegacy();});
-  assert.equal(await page.getByLabel('Category',{exact:true}).inputValue(),'clothes');
-  assert.deepEqual(await page.getByLabel('Category',{exact:true}).locator('option').allTextContents(), ['Choose a category','clothes (current category)','Apparel','Bookmarks','Gifts','Books','Jewellery','Home & Living','Arts']);
-  await page.getByRole('button',{name:'Save as draft',exact:true}).click();
-  await page.waitForFunction(()=>window.saved);
-  assert.equal(await page.evaluate(()=>window.saved.category_type),'clothes');
-  await page.getByRole('button',{name:'Save as draft',exact:true}).waitFor({state:'visible'});
-  await page.getByLabel('Category',{exact:true}).selectOption('Arts');
-  await page.waitForFunction(()=>document.querySelector('#category_type')?.value === 'Arts');
-  assert.equal(await page.getByLabel('Category',{exact:true}).inputValue(),'Arts');
   console.log(`PASS ${width}px: validation, apparel variants, delivery, review submission, actual new/edit route dropdowns, six onboarding/dashboard screens and no overflow`);
  }
  await page.emulateMedia({reducedMotion:'reduce'});

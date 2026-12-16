@@ -2,6 +2,7 @@ import Link from "next/link";
 import { activationLabel } from "@/components/lister-activation";
 import type { ActivationGate, ListerActivation } from "@/lib/lister-activation";
 import type { ListingProgress } from "@/components/listing-stage";
+import { stripeConnectStatusLabel, type StripeConnectStatus } from "@/lib/stripe-connect";
 import styles from "@/components/lister-onboarding.module.css";
 
 type ChecklistState = "complete" | "pending" | "attention";
@@ -36,12 +37,14 @@ export function ListerSetupChecklist({
   activation,
   products,
   catalogueError,
+  stripeStatus = "not_started",
 }: {
   shop: { business_name: string } | null;
   shopError: boolean;
   activation: ListerActivation;
   products: ListingProgress[];
   catalogueError: boolean;
+  stripeStatus?: StripeConnectStatus;
 }) {
   const identityState = gateState(activation.identity.state);
   const dispatchState = gateState(activation.dispatch.state);
@@ -51,6 +54,18 @@ export function ListerSetupChecklist({
   const awaitingReview = products.some(product => product.review_status === "pending");
   const approved = products.find(product => product.review_status === "approved" && product.is_published);
   const hidden = products.find(product => product.review_status === "approved" && !product.is_published);
+  const stripeItem: ChecklistItem = {
+    title: "Set up payments with Stripe",
+    state: stripeStatus === "ready" ? "complete" : stripeStatus === "under_review" ? "pending" : "attention",
+    status: stripeConnectStatusLabel(stripeStatus),
+    detail: stripeStatus === "under_review"
+      ? "Stripe is reviewing the seller information. No resubmission is needed while review is in progress."
+      : stripeStatus === "ready"
+        ? "Stripe Express facts indicate payment setup readiness."
+        : "Complete secure payment setup so your shop is ready when HolyHub launches.",
+    href: "/lister/stripe-connect",
+    action: stripeStatus === "ready" ? "View payment status" : "Set up payments",
+  };
 
   let productItem: ChecklistItem;
   if (catalogueError) {
@@ -101,6 +116,7 @@ export function ListerSetupChecklist({
       href: "/lister/terms",
       action: termsState === "complete" ? "View Terms status" : "Check Terms",
     },
+    stripeItem,
     productItem,
   ];
   const completeCount = items.filter(item => item.state === "complete").length;

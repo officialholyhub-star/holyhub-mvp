@@ -89,13 +89,13 @@ function adminFixture(custom = {}) {
   return { from: table => query({ data: rows[table] ?? [] }), rpc: async () => ({ data: [current] }) };
 }
 test('admin uses shared readiness and human-readable exact dispatch', async () => {
-  const html = await page('app/admin/listers/page.tsx', adminFixture(), {}, deps);
+  const html = await page('app/admin/listers/page.tsx', adminFixture(), {}, { ...deps, '@/lib/supabase/admin': { createAdminClient: () => adminFixture() } });
   assert.match(html, /Customer sales ready/); assert.match(html, /Dispatch within 4 working days/);
   assert.match(html, /Seller details:.*Verified/); assert.match(html, /Current version accepted/);
   assert.doesNotMatch(html, />working-days</);
 });
 test('admin cannot count an empty numeric dispatch token as ready', async () => {
-  const html = await page('app/admin/listers/page.tsx', adminFixture({ dispatch_custom_timeframe: '' }), {}, deps);
+  const html = await page('app/admin/listers/page.tsx', adminFixture({ dispatch_custom_timeframe: '' }), {}, { ...deps, '@/lib/supabase/admin': { createAdminClient: () => adminFixture({ dispatch_custom_timeframe: '' }) } });
   assert.match(html, /Dispatch promise needs correcting/); assert.match(html, /Approved \/ hidden until/);
   assert.doesNotMatch(html, /Customer sales ready|Approved \/ live/);
 });

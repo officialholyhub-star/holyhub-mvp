@@ -19,9 +19,10 @@ test('seller checklist reports completion and provides links into existing setup
     activation: ready,
     products: [{ id: 'product', review_status: 'approved', is_published: true }],
     catalogueError: false,
+    stripeStatus: 'ready',
   });
-  assert.match(html, /5 of 5 complete/);
-  assert.match(html, /5 of 5 seller setup steps complete/);
+  assert.match(html, /6 of 6 complete/);
+  assert.match(html, /6 of 6 seller setup steps complete/);
   assert.match(html, /Completed · Verified/);
   assert.match(html, /Approved and published/);
   assert.match(html, /href="\/lister\/legal-details"/);
@@ -41,7 +42,7 @@ test('seller checklist distinguishes HolyHub waits from actionable setup and ret
     products: [{ id: 'returned', review_status: 'rejected', is_published: false, review_reason: 'Add a clear product photo.' }],
     catalogueError: false,
   });
-  assert.match(html, /1 of 5 complete/);
+  assert.match(html, /1 of 6 complete/);
   assert.match(html, /Pending · Waiting for HolyHub verification/);
   assert.match(html, /Needs attention · Dispatch promise needs correcting/);
   assert.match(html, /Pending · Waiting for HolyHub — final Terms are under legal review/);
@@ -63,7 +64,7 @@ test('failed reads remain pending instead of appearing complete', () => {
     products: [],
     catalogueError: true,
   });
-  assert.match(html, /0 of 5 complete/);
+  assert.match(html, /0 of 6 complete/);
   assert.equal((html.match(/Pending · Status unavailable/g) ?? []).length, 5);
   assert.doesNotMatch(html, /Completed ·/);
 });
@@ -88,7 +89,7 @@ test('Lister Space renders an inline welcome and checklist instead of the welcom
   });
   assert.match(html, /Welcome to your HolyHub Lister Space/);
   assert.match(html, /A clear path to getting started/);
-  assert.match(html, /0 of 5 seller setup steps complete/);
+  assert.match(html, /0 of 6 seller setup steps complete/);
   assert.doesNotMatch(html, /<dialog|welcome-dialog/);
 });
 

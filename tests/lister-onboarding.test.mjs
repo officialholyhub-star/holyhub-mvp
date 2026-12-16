@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { loadTypescript } from './helpers/load-typescript.mjs';
 const { onboardingStep, onboardingCookie, hasSubmittedProduct } = loadTypescript('lib/lister-onboarding.ts');
 test('onboarding progress rejects invalid cookie values and scopes progress to accounts', () => {
-  for (const value of [undefined, '', 'NaN', '0', '6', '2.5', '-1']) assert.equal(onboardingStep(value), 1);
+  for (const value of [undefined, '', 'NaN', '0', '7', '2.5', '-1']) assert.equal(onboardingStep(value), 1);
   assert.equal(onboardingStep('4:later'), 4);
+  assert.equal(onboardingStep('6:later'), 6);
   assert.notEqual(onboardingCookie('alice'), onboardingCookie('bob'));
 });
 test('drafts do not complete onboarding; review submissions do, including rejected products', () => {
@@ -24,6 +25,6 @@ test('leaving and resuming stores an account cookie and preserves role checks', 
   assert.equal(writes[0][0], 'hh-setup-alice');
   assert.equal(writes[0][1], '4:later');
   assert.equal(writes[0][2].httpOnly, true);
-  form.delete('later'); form.set('step','5');
+  form.delete('later'); form.set('step','6');
   await assert.rejects(advanceOnboarding(form), /\/lister\/products\/new\?onboarding=1/);
 });

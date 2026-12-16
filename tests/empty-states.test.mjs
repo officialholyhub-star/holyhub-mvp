@@ -64,7 +64,7 @@ test('catalogue stages offer appropriate next steps', () => {
     if (review_status === 'pending') assert.match(html, /No resubmission is needed/);
   }
   assert.equal(render(React.createElement(ListingStage, { products: [] })), '');
-  assert.match(render(React.createElement(ListingStage, { products: [{ id: 'listing', review_status: 'approved', is_published: true }] })), /1 product is live/);
+  assert.match(render(React.createElement(ListingStage, { publiclyAvailable: true, products: [{ id: 'listing', review_status: 'approved', is_published: true }] })), /1 product is live/);
 });
 test('lister no-orders state hides exports and points to products', async () => {
   const html = await page('app/lister/orders/page.tsx', client({ data: [], error: null }), {}, {

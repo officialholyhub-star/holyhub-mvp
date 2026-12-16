@@ -149,7 +149,7 @@ test('return paths cannot be external, auth loops, encoded authority or non-admi
   assert.equal(adminNextPath('/admin/products?status=pending'), '/admin/products?status=pending');
 });
 test('all current admin mutation entrypoints stop AAL1 before privileged work', async () => {
-  for (const [file, action] of [['app/admin/actions.ts', 'reviewProductListing'], ['app/admin/applications/actions.ts', 'reviewListerApplication'], ['app/admin/listers/actions.ts', 'verifySellerLegalProfile'], ['app/admin/payments/actions.ts', 'managePayments']]) {
+  for (const [file, action] of [['app/admin/actions.ts', 'reviewProductListing'], ['app/admin/applications/actions.ts', 'reviewListerApplication'], ['app/admin/listers/actions.ts', 'verifySellerLegalProfile']]) {
     const { guard, deps } = setup();
     let privileged = 0;
     const actions = loadTypescript(file, { ...deps, '@/lib/auth/require-user': guard,

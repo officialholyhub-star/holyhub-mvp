@@ -46,6 +46,7 @@ test('actual admin page includes full 14-product ready catalogue, preserving sep
   const { default: Page } = ui('app/admin/listers/page.tsx', {
     '@/lib/auth/require-user': { requireRole: async role => { assert.equal(role, 'admin'); return { supabase }; } },
     './actions': { verifySellerLegalProfile() {} },
+    '@/components/lister-activation': { ListerActivationSummary() { return null; } },
     'next/link': props => React.createElement('a', props), '@/components/lister-onboarding.module.css': {},
   });
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));

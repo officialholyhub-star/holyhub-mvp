@@ -119,17 +119,6 @@ export async function POST(request: Request) {
     }
   }
 
-  if (["refund.created", "refund.updated", "refund.failed", "transfer.created", "transfer.updated", "transfer.reversed"].includes(event.type)) {
-    try {
-      const { processFinancialWebhook } = await import("@/lib/payment-operations");
-      await processFinancialWebhook(event);
-      return NextResponse.json({ received: true });
-    } catch {
-      console.error("Financial webhook reconciliation failed", { eventId: event.id, eventType: event.type });
-      return NextResponse.json({ error: "Financial event requires reconciliation." }, { status: 500 });
-    }
-  }
-
   if (event.type === "charge.updated" || event.type === "charge.succeeded") {
     try {
       await reconcileChargeFee(event.data.object as Stripe.Charge);

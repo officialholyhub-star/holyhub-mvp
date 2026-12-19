@@ -61,8 +61,8 @@ export default async function FavouritesPage() {
         <div className="favourites-empty">
           <span className="favourites-empty-heart" aria-hidden="true">♡</span>
           <h2>You haven&apos;t saved anything yet.</h2>
-          <p>Keep the pieces you love close by saving them as you browse.</p>
-          <Link className="button button-primary" href="/marketplace">Explore Marketplace</Link>
+          <p>Save products that speak to you and come back whenever you’re ready. Explore something new below.</p>
+          <div className="discovery-empty-actions"><Link className="button button-primary" href="/marketplace">Explore Marketplace</Link><Link className="button button-quiet" href="/marketplace?category=Clothing+%26+Accessories">Browse clothing</Link></div>
         </div>
       )}
     </section>

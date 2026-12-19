@@ -170,7 +170,7 @@ export function BasketView({ error }: BasketViewProps) {
       {error && <p className="notice notice-error">{error}</p>}
       {checkoutError && <p className="notice notice-error">{checkoutError}</p>}
       {items.length === 0 ? (
-        <div className="card empty-state"><p>Your basket is empty.</p><Link className="button button-primary" href="/marketplace">Browse marketplace</Link></div>
+        <div className="card empty-state discovery-empty"><span aria-hidden="true" className="discovery-empty-symbol">♡</span><h2>Your next discovery is waiting.</h2><p>Your basket is empty for now. Explore Christian makers and save the pieces you love.</p><div className="discovery-empty-actions"><Link className="button button-primary" href="/marketplace">Explore marketplace</Link><Link className="button button-quiet" href="/marketplace?category=Gifts">Find thoughtful gifts</Link></div></div>
       ) : (
         <div className="basket-layout">
           <div className="basket-items">

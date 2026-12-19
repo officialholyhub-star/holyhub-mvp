@@ -2439,3 +2439,8 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
   .listing-progress .row-actions { flex-wrap: wrap; }
   .listing-progress .button { white-space: normal; }
 }
+
+/* Discovery empty states ported without changing C13 privacy/age rules. */
+.discovery-empty { text-align: center; padding: clamp(26px, 5vw, 50px); }
+.discovery-empty-symbol { display: block; font-size: 2.4rem; color: var(--holyhub-blue-strong); margin: 0 auto 10px; }
+.discovery-empty-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }

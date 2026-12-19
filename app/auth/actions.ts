@@ -85,7 +85,7 @@ export async function signup(formData: FormData): Promise<{ error?: string; next
   });
 
   if (error) {
-    return { error: "We couldn't use that email address. Check it's correct and try again." };
+    return { error: "We couldn't create your account. If you've signed up before, try logging in or resetting your password. Otherwise, check your details and try again." };
   }
 
   if (!data.session) {

@@ -1,7 +1,8 @@
 // Local-only integration checks. Never point this at production.
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
-const base='http://127.0.0.1:5173',cookie='__sites_local_auth=1';
+const base=process.env.HOLYHUB_TEST_BASE || 'http://127.0.0.1:5173',cookie='__sites_local_auth=1';
+assert.equal(new URL(base).hostname,'127.0.0.1','Integration checks must stay on loopback.');
 const get=(path,auth=false)=>fetch(base+path,{headers:auth?{cookie}:{},redirect:'manual'});
 async function post(action,values={},auth=true,origin=base){const body=new FormData();body.set('action',action);for(const [key,value]of Object.entries(values))body.set(key,value);const response=await fetch(base+'/api/actions',{method:'POST',headers:{Origin:origin,Accept:'application/json',...(auth?{cookie}:{})},body});const payload=await response.text();let result;try{result=JSON.parse(payload);}catch{result={error:payload};}return {status:response.status,...result};}
 const fields=html=>Object.fromEntries([...html.matchAll(/<input[^>]*name="(id|version)"[^>]*value="([^"]*)"/g)].map(m=>[m[1],m[2]]));
@@ -38,7 +39,7 @@ check((await (await get('/businesses')).text()).includes('Local QA Studio'),'app
 product=fields(await (await get(productPath,true)).text());r=await post('product.status',{...product,status:'published'});check(r.status===200,'approved seller publishes product');
 check((await get('/products/'+productId)).status===200,'published product is discoverable');
 check((await get('/api/photos/'+photo)).status===200,'published photo becomes public');
-check((await post('product.status',{...product,status:'draft'})).status===400,'stale update cannot overwrite newer version');
+check((await post('product.status',{...product,status:'draft'})).status===409,'stale update cannot overwrite newer version');
 product=fields(await (await get(productPath,true)).text());r=await post('product.moderate',{...product,moderation_status:'hidden'});check(r.status===200,'admin hides product');
 check((await get('/products/'+productId)).status===404 && (await get('/api/photos/'+photo)).status===404,'moderated product and photo become private together');
 r=await post('event.save',{name:'Local QA Gathering',organiser:'Local test organiser',location:'London',schedule:'Local QA fixture, not a real event',description:'A local-only event fixture to verify draft, publication and archive permissions.',website:'https://example.com'});check(r.status===200,'admin creates event draft');

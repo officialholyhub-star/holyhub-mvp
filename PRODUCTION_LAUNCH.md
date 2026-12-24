@@ -1,5 +1,7 @@
 # HolyHub real-listing launch
 
+> **24 December 2026:** This document describes the retained root Next.js/Supabase deployment. The active marketplace runs `sites/` on ChatGPT Sites with D1/R2 and ChatGPT sign-in. Use [the current launch review](sites/LAUNCH_REVIEW.md) and [operations guide](sites/OPERATIONS.md) for that service. Do not apply this document's Supabase/Vercel/DNS steps to the Sites service.
+
 ## Product boundary
 
 Target: **https://app.holyhub.co.uk**. The existing holyhub.co.uk landing page and its DNS records stay unchanged.

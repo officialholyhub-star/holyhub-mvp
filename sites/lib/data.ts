@@ -1,3 +1,4 @@
+import { InputError } from "./errors";
 import { env } from "cloudflare:workers";
 import { getChatGPTUser, requireChatGPTUser } from "@/app/chatgpt-auth";
 
@@ -18,7 +19,7 @@ export async function member(returnTo = "/account") {
   const user = await requireChatGPTUser(returnTo);
   await stmt("INSERT INTO hh_members(id,email,name,created_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email", user.userId, user.email, user.fullName || "HolyHub member", new Date().toISOString()).run();
   const profile = await one<Member>("SELECT * FROM hh_members WHERE id=?", user.userId);
-  if (!profile || profile.suspended) throw new Error("This account is unavailable. Contact Official.holyhub@gmail.com.");
+  if (!profile || profile.suspended) throw new InputError("This account is unavailable. Contact Official.holyhub@gmail.com.", 403);
   return profile;
 }
 export async function optionalMember() { const user = await getChatGPTUser(); return user ? one<Member>("SELECT * FROM hh_members WHERE id=? AND suspended=0", user.userId) : null; }

@@ -1,5 +1,9 @@
 # Full MVP build status
 
+## 24 December 2026 review
+
+The confirmed launch scope is discovery, business listings and events. The current engineering changes are recorded in [sites/LAUNCH_REVIEW.md](sites/LAUNCH_REVIEW.md), with observed results in [sites/REVIEW_EVIDENCE.json](sites/REVIEW_EVIDENCE.json). They have not been deployed. Owner access, legal approval, a hosted acceptance journey, moderation coverage, a hosted-data recovery drill and active monitoring remain separate requirements. Historical checks below do not close these current requirements.
+
 ## Public Sites release — 20 September 2026
 
 [HolyHub Marketplace](https://holyhub-marketplace.matthewjeanty6.chatgpt.site) is deployed using the separate `sites/` application. The owner approved replacing an old Deepgrids Site, using Sites D1/R2 and ChatGPT sign-in instead of Supabase. Root/www HolyHub remain unchanged. The Sites release includes persistent accounts, lister applications, human review, product drafts/photos/public discovery, events and moderation. No sample listings are deployed. It intentionally does not contain checkout, payment/commission/refund execution, Bible or community conversations. See [the current handoff](sites/SITES_HANDOFF.md).

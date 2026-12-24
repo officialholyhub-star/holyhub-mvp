@@ -1,0 +1,13 @@
+{
+  "scope": "non-payment-discovery",
+  "publicOrigin": "https://holyhub-marketplace.matthewjeanty6.chatgpt.site",
+  "reviewedAt": "2026-12-24",
+  "checks": [
+    { "id": "alea-administrator", "label": "Alea signs in and opens administration with her own named account", "complete": false, "evidence": "Alea's ChatGPT email is unknown. Do not infer it from her contact email.", "reviewer": "" },
+    { "id": "live-listing", "label": "A real owner completes sign-in, application, approval, photo upload and publication on the hosted site", "complete": false, "evidence": "Local fixtures cannot establish live acceptance. Keep test listings unpublished.", "reviewer": "" },
+    { "id": "privacy-and-retention", "label": "The operator approves privacy, participation terms, cookie inventory and retention/deletion handling", "complete": false, "evidence": "See LEGAL_REVIEW.md. Supplied landing-page notice was not silently rewritten.", "reviewer": "" },
+    { "id": "moderation-and-contact", "label": "A named person confirms application, event and contact-inbox coverage", "complete": false, "evidence": "See OPERATIONS.md. Updates are in-account; no email alerts are configured.", "reviewer": "" },
+    { "id": "live-backup", "label": "A complete hosted database/photo backup is verified and restored in an isolated environment", "complete": false, "evidence": "A local fixture restore is separate from a hosted-data recovery drill.", "reviewer": "" },
+    { "id": "monitoring", "label": "The repository health-monitoring workflow is enabled and a named person receives failures", "complete": false, "evidence": "A workflow on a review branch does not establish an active monitor or alert recipient.", "reviewer": "" }
+  ]
+}

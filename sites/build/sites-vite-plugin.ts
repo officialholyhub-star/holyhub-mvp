@@ -105,9 +105,11 @@ export function sites({ mockAuth = true } = {}): Plugin {
         const signIn = url.pathname === "/signin-with-chatgpt";
         const signOut = url.pathname === "/signout-with-chatgpt";
         if (!signIn && !signOut) {
-          if (signInCookies.length === 1 && signInCookies[0] === "1") {
-            setHeader(request, "oai-authenticated-user-id", localUserId);
-            setHeader(request, "oai-authenticated-user-email", localEmail);
+          if (signInCookies.length === 1 && ["1", "member"].includes(signInCookies[0])) {
+            // Fixed loopback-only fixture for testing non-admin ownership boundaries.
+            const other = signInCookies[0] === "member";
+            setHeader(request, "oai-authenticated-user-id", other ? "local-other-owner" : localUserId);
+            setHeader(request, "oai-authenticated-user-email", other ? "other@sites.test" : localEmail);
             setHeader(
               request,
               "oai-authenticated-user-full-name",

@@ -1,0 +1,79 @@
+{
+  "reviewDate": "2026-12-24",
+  "scope": "discovery, business listings and events; no HolyHub payments or ticketing",
+  "repositoryBaseline": "737a85fe7c8e14af4fb9180d4932a60bf82acdc5",
+  "reviewBranch": "codex/launch-readiness-20261224",
+  "hostedBaseline": {
+    "projectId": "appgprj_6a8d1bb958ec8191bcc942bec6c48a65",
+    "version": 13,
+    "sourceCommit": "b10bf6856af55a3ae096954db185eb86bd7ef60a",
+    "note": "Inspected before editing. GitHub sites/ mirrored the hosted source apart from line endings and final newlines in migration metadata."
+  },
+  "deploymentPerformed": false,
+  "productionRecordsChanged": false,
+  "appliedMigrationsChanged": false,
+  "sitesLocal": {
+    "typecheck": "passed",
+    "lint": "passed",
+    "productionWorkerBuild": "passed",
+    "workflowChecksPassed": 30,
+    "additionalLaunchChecksPassed": 29,
+    "integrationCompletedAt": "2026-12-24T08:04:39.941Z",
+    "failureRecovery": [
+      "Stale version cannot overwrite a newer record and returns HTTP 409.",
+      "A forced applicant-notification failure returns HTTP 503 and rolls back the business decision/version.",
+      "A forced activity-record failure returns HTTP 503 and rolls back product moderation/version.",
+      "Unsupported forms return HTTP 415; oversized streamed forms return HTTP 413.",
+      "Non-admin, cross-owner, anonymous, suspended-account and forged-header boundaries checked."
+    ],
+    "backup": {
+      "tablesRestored": 8,
+      "photosRestored": 1,
+      "tableCountsMatch": true,
+      "foreignKeyCheckPassed": true,
+      "restoredPhotoChecksumMatches": true,
+      "alteredArchiveRejected": true,
+      "data": "isolated local fixtures only; private archives and persistence files are ignored by Git"
+    },
+    "audit": { "critical": 0, "high": 0, "moderate": 2, "low": 1 },
+    "releaseGateUnitTest": "passed; missing evidence, duplicate checks, truthy strings and missing reviewers are rejected",
+    "productionBundleMockIdentityScan": "no local fixture cookies, fixture user IDs or test email found in dist/server"
+  },
+  "retainedRootApp": {
+    "databaseAndValidationTestsPassed": 40,
+    "lint": "passed",
+    "nextProductionBuild": "passed",
+    "audit": { "critical": 0, "high": 0, "moderate": 0, "low": 0 },
+    "note": "Separate Next.js/Supabase application. Local checks do not deploy it or activate its payment code. Browser suites are also configured in repository CI."
+  },
+  "browserReview": {
+    "environment": "local Chromium with fixed loopback-only identities",
+    "viewports": [
+      "390px: home, discovery search and no-match state; no horizontal overflow; 16px search field",
+      "320px: account, business application and admin operations; no horizontal overflow",
+      "768px: event discovery and search layout; no horizontal overflow",
+      "1280px: home and administrator operations; existing identity/layout retained"
+    ],
+    "formRecovery": "Whitespace name retained after server rejection; alert focused; corrected save returned saved confirmation.",
+    "finalTabConsoleErrors": 0,
+    "screenshots": ["docs/qa/desktop-home.jpg", "docs/qa/mobile-home.jpg"],
+    "limits": "No live speed percentage, Core Web Vitals, Safari/device coverage or hosted owner journey asserted."
+  },
+  "ownerPack": {
+    "markdown": "../ALEA_LAUNCH_PACK.md",
+    "pdf": "../docs/Alea-HolyHub-Launch-Pack.pdf",
+    "pages": 6,
+    "verification": "All pages rendered and visually inspected; extracted text and page count checked."
+  },
+  "liveReadOnlyObservation": "Public homepage displayed and Log in reached OpenAI authentication. No signed-in operator session was available for current hosted acceptance or backup.",
+  "pendingRequirements": [
+    "Alea's actual ChatGPT email and witnessed administrator/editor access",
+    "Real hosted sign-in, listing, photo, visibility and persistence acceptance",
+    "Operator/legal approval of privacy, providers, age/participation, retention and cookie inventory",
+    "Named moderation and contact-inbox coverage; Tally notification recipient remains unverified",
+    "Authorised hosted-data backup/restore drill and ongoing backup coverage",
+    "Enabled monitoring and a confirmed failure recipient"
+  ],
+  "releaseCheck": "intentionally fails with six open requirements; local tests do not change the attestations",
+  "ci": "Configured in the review branch; see current pull-request checks for the remote result."
+}

@@ -1,5 +1,11 @@
 # HolyHub marketplace MVP
 
+## Active marketplace and December launch review
+
+The public [HolyHub Marketplace](https://holyhub-marketplace.matthewjeanty6.chatgpt.site) runs the **`sites/` Cloudflare D1/R2 and ChatGPT sign-in implementation**. It supports discovery, business listings and events. Read [ALEA_START_HERE.md](ALEA_START_HERE.md) first, then [sites/LAUNCH_REVIEW.md](sites/LAUNCH_REVIEW.md) for the current changes and uncompleted launch requirements. The December review changes are not yet deployed.
+
+The Next.js/Supabase commands below describe the **retained root implementation**, a separate application and database. Its Vercel/Stripe setup does not configure the hosted Sites marketplace. The separate `holyhub.co.uk` landing page and its Tally form also have different data flows.
+
 **Connect. Discover. Grow.**
 
 Next.js 16, React 19, TypeScript, Supabase Auth/Postgres/Storage. The original HolyHub logo is unchanged. This repository is separate from the live holyhub.co.uk landing page; no production deployment or live database changes have been made.

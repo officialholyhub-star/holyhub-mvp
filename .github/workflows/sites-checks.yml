@@ -1,9 +1,9 @@
 name: HolyHub Sites checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/full-marketplace-mvp]
   push:
-    branches: [main]
+    branches: [main, codex/full-marketplace-mvp]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +26,9 @@ jobs:
         run: node node_modules/eslint/bin/eslint.js app components lib db
       - name: Build deployable Worker
         run: npm run build
+      - name: Launch gate regression tests
+        run: node --test tests/release-gate.test.mjs
+      - name: Integration and isolated backup restore
+        run: npm run test:integration
+      - name: Reject high or critical dependency advisories
+        run: npx --yes pnpm@10.15.1 audit --audit-level high

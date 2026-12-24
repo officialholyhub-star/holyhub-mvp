@@ -1,5 +1,13 @@
 # HolyHub Sites marketplace — handoff
 
+## 24 December launch review
+
+Scope confirmed: discovery, business listings and events. Review [LAUNCH_REVIEW.md](LAUNCH_REVIEW.md), [OPERATIONS.md](OPERATIONS.md), [LEGAL_REVIEW.md](LEGAL_REVIEW.md) and [REVIEW_EVIDENCE.json](REVIEW_EVIDENCE.json). The December changes are prepared for repository review and have not replaced hosted version 13.
+
+Use `npm run typecheck`, `npm run lint`, `npm run build`, `node --test tests/release-gate.test.mjs` and `npm run test:integration`. The integration command provisions fresh local D1/R2 fixtures, checks ownership and failure recovery, downloads a backup and restores it into a second isolated local store. It refuses to overwrite an existing `.dev.vars`. Keep `work/`, private `.dev.vars` and actual backups out of Git.
+
+`npm run build:release` additionally checks `launch-readiness.json`. It intentionally fails while owner access, hosted acceptance, legal review, moderation coverage, hosted backup/restore or active monitoring lack evidence. A regular build checks compilation only. The Sites publishing helper can build directly, so the release gate must also be run explicitly before publishing.
+
 ## Release scope
 
 This is the **non-payment discovery MVP**, rebuilt for OpenAI Sites with the owner's explicit approval on 20 September 2026. It uses Sites D1 storage, private R2 photo storage and dispatch-owned ChatGPT sign-in. It does not depend on Supabase. Customers need a ChatGPT account to create/manage a HolyHub account; public browsing needs no sign-in.
@@ -43,7 +51,7 @@ Use Node 24 and the existing pnpm lockfile. Install with `npx pnpm@10.15.1 insta
 
 For a fresh local database, apply `drizzle/0000_milky_madame_hydra.sql` once using Wrangler D1 `--local`, configuration `dist/server/wrangler.json`, and persistence root `.wrangler/state`. Never use `--remote` for local tests. Create an ignored `.dev.vars` containing `HOLYHUB_ADMIN_EMAILS=seedy@sites.test` for local admin testing only.
 
-Run `npm run dev -- --hostname 127.0.0.1 --port 5173`. The vendored Sites development helper simulates the fixed local account `seedy@sites.test`, strips supplied identity headers and restricts the mock to loopback. This mock is not included in the production Worker. Real hosted identity belongs to Sites dispatch.
+Run `npm run dev -- --host 127.0.0.1 --port 5173`. The vendored Sites development helper simulates the fixed local account `seedy@sites.test`, strips supplied identity headers and restricts the mock to loopback. This mock is not included in the production Worker. Real hosted identity belongs to Sites dispatch.
 
 Run `node tests/smoke.mjs` against that local preview: 30 integration assertions cover the main workflows. It creates **local-only** records and is intentionally hardcoded to loopback. `tests/ownership-fixture.sql` is solely for isolated ownership checks, not a migration. Typecheck with `node node_modules/typescript/bin/tsc --noEmit` and lint with `node node_modules/eslint/bin/eslint.js app components lib db`.
 

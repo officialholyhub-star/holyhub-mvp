@@ -2,9 +2,9 @@ name: HolyHub MVP checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/full-marketplace-mvp]
   pull_request:
-    branches: [main]
+    branches: [main, codex/full-marketplace-mvp]
   workflow_dispatch:
 
 jobs:
@@ -28,6 +28,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Reject high or critical dependency advisories
+        run: npm audit --audit-level=high
 
       - name: Build
         run: npm run build

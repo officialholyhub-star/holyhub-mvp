@@ -25,6 +25,15 @@ export function ClearDraft({ draftKey, prefix }: { draftKey?: string; prefix?: s
   return null;
 }
 
+export function DraftSubmitButton({ children, disabled }: { children: string; disabled?: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <button className="button button-primary" type="submit" disabled={disabled || pending}>
+      {pending ? "Saving application…" : children}
+    </button>
+  );
+}
+
 // React may reset uncontrolled fields after an action settles, including redirects
 // to a recoverable error. Restore the captured draft after that reset.
 export function FormRecovery({ onSettled }: { onSettled: () => void }) {

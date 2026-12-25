@@ -1,4 +1,4 @@
-import { DraftForm, ClearDraft } from "@/components/draft-form";
+import { DraftForm, ClearDraft, DraftSubmitButton } from "@/components/draft-form";
 import Link from "next/link";
 import { getListerApplication } from "@/lib/lister-applications";
 import { ApplicationCategoryField } from "@/components/application-category-field";
@@ -28,9 +28,9 @@ export default async function ListerApplicationPage({ searchParams }: { searchPa
           <p>Tell us a little about your business. We&apos;ll review your application and seller details before lister access is approved.</p>
         </div>
 
-        {params.error && <p className="notice notice-error">{params.error}</p>}
+        {params.error && <p className="notice notice-error" role="alert">{params.error}</p>}
         {params.message && !params.error && <ClearDraft draftKey={`hh-application-${user.id}`} />}
-        {params.message && <p className="notice notice-success">{params.message}</p>}
+        {params.message && <p className="notice notice-success" role="status">{params.message}</p>}
         {sellerLegalResult.error && <p className="notice notice-error" role="alert">We couldn’t load your seller legal details. Refresh before submitting your application.</p>}
 
         {applicationError ? <p className="notice notice-error" role="alert">We couldn’t load your application. Please refresh before trying again.</p> : application?.status === "approved" ? (
@@ -51,6 +51,7 @@ export default async function ListerApplicationPage({ searchParams }: { searchPa
           <DraftForm draftKey={`hh-application-${user.id}`} className="form" action={submitListerApplication}>
             {application && <><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="application_version" value={application.updated_at} /></>}
             {application?.status === "rejected" && <p className="notice notice-error"><strong>Changes requested.</strong> {application.rejection_reason ?? "Please review your details and submit again."}</p>}
+            <p className="muted-small lister-application-privacy">HolyHub uses these details to review your application. This tab can keep a draft of what you enter for up to 24 hours. <Link className="text-link" href="/privacy">Read the Privacy Notice</Link>.</p>
             <div className="field">
               <label htmlFor="business_name">Business/brand name</label>
               <input id="business_name" name="business_name" type="text" defaultValue={application?.business_name ?? ""} maxLength={150} required />
@@ -77,7 +78,7 @@ export default async function ListerApplicationPage({ searchParams }: { searchPa
               <input type="checkbox" name="acknowledge_lister_terms_process" required />
               <span>I understand that approval does not activate selling. Before selling, I&apos;ll need to review and accept the final HolyHub Lister Terms. I acknowledge the <Link href="/privacy">Privacy Notice</Link>.</span>
             </label>
-            <button className="button button-primary" type="submit" disabled={Boolean(sellerLegalResult.error)}>{application?.status === "pending" ? "Save changes" : application ? "Save & resubmit application" : "Submit application"}</button>
+            <DraftSubmitButton disabled={Boolean(sellerLegalResult.error)}>{application?.status === "pending" ? "Save changes" : application ? "Save & resubmit application" : "Submit application"}</DraftSubmitButton>
             {application?.status === "pending" && <Link className="button button-quiet" href="/lister/apply">Cancel</Link>}
           </DraftForm>
         )}

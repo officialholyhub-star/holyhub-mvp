@@ -130,8 +130,8 @@ test.skip('staged webhook preserves unpaid, delayed-success, cancellation and fa
   }
 });
 test('payment SQL changes only typed snapshot copying, not calculation/status/stock logic (text comparison only)', () => {
-  const current = fs.readFileSync('supabase/migrations/023_webhook_order_integrity.sql', 'utf8');
-  const proposal = fs.readFileSync('docs/proposals/dispatch-promises.sql', 'utf8');
+  const current = fs.readFileSync('supabase/migrations/023_webhook_order_integrity.sql', 'utf8').replaceAll('\r\n', '\n');
+  const proposal = fs.readFileSync('docs/proposals/dispatch-promises.sql', 'utf8').replaceAll('\r\n', '\n');
   const extract = text => text.slice(text.indexOf('function public.process_checkout_payment('), text.indexOf('revoke all on function public.process_checkout_payment'));
   const fields = ['dispatch_promise_version', 'dispatch_min_working_days', 'dispatch_max_working_days', 'dispatch_made_to_order', 'transit_min_working_days', 'transit_max_working_days', 'dispatch_promise_captured_at'];
   let proposed = extract(proposal);

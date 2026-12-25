@@ -118,6 +118,11 @@ p { line-height: 1.65; color: var(--muted); }
 }
 .confirmation-resend input:focus { border-color: var(--holyhub-blue-strong); box-shadow: 0 0 0 4px rgba(150, 181, 205, .18); }
 .form { display: grid; gap: 16px; }
+.lister-application .form { grid-template-columns: minmax(0, 1fr); }
+.lister-application fieldset { min-width: 0; padding-inline: clamp(10px, 3vw, 18px); }
+.lister-application fieldset > .field + .field { margin-top: 12px; }
+.lister-application fieldset > fieldset { margin: 16px 0 12px; }
+.lister-application-privacy { margin: 0; }
 .field { display: grid; gap: 7px; }
 .field label { font-weight: 700; font-size: .94rem; }
 .field input, .field textarea {

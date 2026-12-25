@@ -72,6 +72,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
   }
 
+  if (event.livemode) {
+    return NextResponse.json({ error: "This release accepts Stripe test events only." }, { status: 400 });
+  }
+
   if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
     try {
       const { stripeConnectWebhookAccountId } = await import("@/lib/stripe-connect-server");
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
         if (event.type === "account.updated") {
           const account = event.data.object as unknown as Stripe.Account;
           const { reconcileSellerStripeMapping } = await import("@/lib/stripe-connect-server");
-          await reconcileSellerStripeMapping(admin, mapping.seller_user_id, account as never, legal?.country ?? null);
+          await reconcileSellerStripeMapping(admin, mapping.seller_user_id, account, legal?.country ?? null);
         } else {
           const now = new Date().toISOString();
           const { error: statusError } = await admin

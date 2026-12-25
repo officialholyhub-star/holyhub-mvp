@@ -25,6 +25,10 @@ The current working branch includes:
 
 See the master spec for features that are decided but not yet implemented.
 
+## Deploy the original marketplace on Netlify
+
+Use the [existing HolyHub project](https://app.netlify.com/projects/bright-otter-98fa94) behind [Alea’s original marketplace](https://bright-otter-98fa94.netlify.app/). Follow the [Netlify handoff](./docs/netlify-handoff.md) to preview, verify and publish a reviewed commit to that same address.
+
 ## Local/Codespaces setup
 
 1. Copy `.env.example` to `.env.local` and add the required Supabase/Stripe values.

@@ -7,8 +7,8 @@ export function LegalPage({ title, intro, lastUpdated, children }: { title: stri
       <header className="legal-hero">
         <p className="eyebrow">HolyHub legal</p>
         <h1>{title}</h1>
-        <p className="lead">{intro}</p>
         {lastUpdated && <p className="legal-updated">Last updated: {lastUpdated}</p>}
+        <p className="lead">{intro}</p>
       </header>
       <div className="legal-content">{children}</div>
     </article>

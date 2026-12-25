@@ -72,6 +72,10 @@ test('return URLs do not imply verification and approved countries stay explicit
   assert.deepEqual([...server.approvedStripeCountries()], ['GB','IE']);
   assert.equal(server.legalCountryToStripeCountry('United Kingdom'), 'GB');
   assert.equal(server.legalCountryToStripeCountry('Unknown jurisdiction'), null);
+  assert.equal(server.classifyAndSaveFacts({
+    id:'acct_uk', country:'GB', details_submitted:true, charges_enabled:true,
+    payouts_enabled:true, capabilities:{transfers:'active'},
+  }, 'United Kingdom').status, 'ready');
   if (old == null) delete process.env.HOLYHUB_STRIPE_EXPRESS_COUNTRIES;
   else process.env.HOLYHUB_STRIPE_EXPRESS_COUNTRIES = old;
 });
@@ -150,23 +154,32 @@ test('concurrent Stripe setup is reservation-atomic and never inserts incomplete
   assert.equal(reservedTable, 'seller_stripe_connect_accounts');
 });
 
-test('verified seller setup reserves then maps the account only in the onboarding table', async () => {
-  let stripeCalls = 0;
+test('seller setup retries a failed database write with the same Stripe account request', async () => {
+  const requests = [];
   const tables = [];
+  let pending = null;
+  let mappingWrites = 0;
   const admin = {
     from(table) {
       tables.push(table);
       if (table !== 'seller_stripe_connect_accounts') throw new Error(`Unexpected table ${table}`);
       return {
         insert(values) {
+          assert.equal(pending, null);
           assert.equal(values.stripe_account_id, null);
-          return {select(){return this},maybeSingle:async()=>({data:{seller_user_id:'alice'},error:null})};
+          pending = values;
+          return {select(){return this},maybeSingle:async()=>({data:values,error:null})};
         },
         update(values) {
           assert.equal(values.stripe_account_id, 'acct_mock');
-          return {eq(){return this},is(){return this},select(){return this},maybeSingle:async()=>({data:{seller_user_id:'alice'},error:null})};
+          assert.equal(values.connect_status, 'incomplete');
+          return {eq(){return this},is(){return this},select(){return this},maybeSingle:async()=>{
+            mappingWrites += 1;
+            if (mappingWrites === 1) return {data:null,error:{code:'connection_lost'}};
+            pending = {...pending,...values};
+            return {data:{seller_user_id:'alice'},error:null};
+          }};
         },
-        delete() { return {eq(){return this},is(){return this}}; },
       };
     },
   };
@@ -175,18 +188,25 @@ test('verified seller setup reserves then maps the account only in the onboardin
     'next/navigation': {redirect:path=>{throw new Error(path)}},
     'next/cache': {revalidatePath:()=>{}},
     '@/lib/auth/require-user': {requireRole:async()=>({supabase,user:{id:'alice'}})},
-    '@/lib/stripe': {getStripe:()=>({accounts:{create:async()=>{stripeCalls += 1;return {id:'acct_mock',country:'GB',details_submitted:false,charges_enabled:false,payouts_enabled:false}}}})},
+    '@/lib/stripe': {getStripe:()=>({accounts:{create:async(params, options)=>{
+      requests.push({ country: params.country, key: options.idempotencyKey });
+      return {id:'acct_mock',country:'GB',details_submitted:false,charges_enabled:false,payouts_enabled:false};
+    }}})},
     '@/lib/supabase/admin': {createAdminClient:()=>admin},
     '@/lib/seller-legal': {SELLER_LEGAL_FIELDS:'verification_status,country'},
     '@/lib/stripe-connect-server': {
       approvedStripeCountries:()=>new Set(['GB']),
       legalCountryToStripeCountry:()=> 'GB',
-      loadSellerStripeMappingWithClient:async()=>null,
-      reconcileSellerStripeMapping:async()=>{},
+      loadSellerStripeMappingWithClient:async()=>pending,
     },
   });
-  await assert.rejects(startStripeConnect(), /lister\/stripe-connect/);
-  assert.equal(stripeCalls, 1);
+  await assert.rejects(startStripeConnect(), /couldn%E2%80%99t%20start/);
+  assert.equal(pending.stripe_account_id, null);
+  await assert.rejects(startStripeConnect(), { message: '/lister/stripe-connect' });
+  assert.equal(pending.stripe_account_id, 'acct_mock');
+  assert.equal(requests.length, 2);
+  assert.match(requests[0].key, /^[\da-f-]{36}$/);
+  assert.deepEqual(requests[0], requests[1]);
   assert.ok(tables.every(table => table === 'seller_stripe_connect_accounts'));
   assert.doesNotMatch(tables.join(','), /seller_payment_accounts/);
 });

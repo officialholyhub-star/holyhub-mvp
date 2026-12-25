@@ -8,7 +8,7 @@ import { loadTypescript } from './helpers/load-typescript.mjs';
 const code = ts.transpileModule(fs.readFileSync('app/api/stripe/webhook/route.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
-function handler(type, session, { rpcError = null, signatureError = false, rpcThrows = false, secret = 'test', orderId = 'order-test', exceptionMessage = 'secret-payload', fee = null, feeThrows = false, feeRpcError = null } = {}) {
+function handler(type, session, { rpcError = null, signatureError = false, rpcThrows = false, secret = 'test', orderId = 'order-test', exceptionMessage = 'secret-payload', fee = null, feeThrows = false, feeRpcError = null, livemode = false } = {}) {
   const calls = [];
   const logs = [];
   const exports = {};
@@ -33,7 +33,7 @@ function handler(type, session, { rpcError = null, signatureError = false, rpcTh
       if (name === '@/lib/stripe') return { getStripe: () => ({ ...stripe, webhooks: { constructEvent(body, signature, key) {
         assert.equal(body, 'signed-body'); assert.equal(signature, 'test-signature'); assert.equal(key, 'test');
         if (signatureError) throw new Error(exceptionMessage);
-        return { id: 'evt_test', type, livemode: false, data: { object: session } };
+        return { id: 'evt_test', type, livemode, data: { object: session } };
       } } }) };
       if (name === '@/lib/supabase/admin') return { createAdminClient: () => ({
         from: table => {
@@ -53,6 +53,11 @@ function handler(type, session, { rpcError = null, signatureError = false, rpcTh
   })) };
 }
 const paid = { id: 'cs_test_payment', payment_status: 'paid', currency: 'gbp', amount_total: 7200, payment_intent: 'pi_test_payment' };
+test('signed live events do not write orders in the test-only release', async () => {
+  const h = handler('checkout.session.completed', paid, { livemode: true });
+  assert.equal((await h.invoke()).status, 400);
+  assert.equal(h.calls.length, 0);
+});
 test('unpaid completion performs no database or stock operation; later async success invokes the atomic RPC', async () => {
   for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
     for (const payment_status of ['unpaid', 'no_payment_required', undefined]) {

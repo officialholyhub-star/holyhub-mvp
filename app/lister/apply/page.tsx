@@ -51,7 +51,7 @@ export default async function ListerApplicationPage({ searchParams }: { searchPa
           <DraftForm draftKey={`hh-application-${user.id}`} className="form" action={submitListerApplication}>
             {application && <><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="application_version" value={application.updated_at} /></>}
             {application?.status === "rejected" && <p className="notice notice-error"><strong>Changes requested.</strong> {application.rejection_reason ?? "Please review your details and submit again."}</p>}
-            <p className="muted-small lister-application-privacy">HolyHub uses these details to review your application. This tab can keep a draft of what you enter for up to 24 hours. <Link className="text-link" href="/privacy">Read the Privacy Notice</Link>.</p>
+            <p className="muted-small lister-application-privacy">HolyHub uses these details to review your application. You can recover a draft in this tab for up to 24 hours. <Link className="text-link" href="/privacy">Read the Privacy Notice</Link>.</p>
             <div className="field">
               <label htmlFor="business_name">Business/brand name</label>
               <input id="business_name" name="business_name" type="text" defaultValue={application?.business_name ?? ""} maxLength={150} required />

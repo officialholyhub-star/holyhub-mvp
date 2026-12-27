@@ -73,6 +73,9 @@ async function refund(f, { seller = 'a', amount = 1000, delivery = 0, restore = 
 }
 async function debt(id) { return json(await run(`select row_to_json(d) from public.seller_debts d where refund_operation_id='${id}';`)); }
 async function reversal(id) { return scalar(`select id from public.payment_operations where kind='reversal' and details->>'refund_operation_id'='${id}';`); }
+// These phased historical checks stop before C2/C13. The full stack is
+// exercised separately by tests/privacy/run.sh with adult fixtures.
+const historical = name => name.endsWith('.sql') && (name < '20261026' || name.endsWith('_bind_lister_terms_acceptance.sql'));
 const bootstrapSql = `create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema auth; create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select (current_setting('request.jwt.claims',true)::jsonb->>'sub')::uuid $$;
@@ -93,7 +96,7 @@ before(async () => {
     catch (error) { if (i === 50) throw error; await new Promise(r => setTimeout(r, 100)); }
   }
   await q(bootstrapSql);
-  for (const name of fs.readdirSync('supabase/migrations').filter(x => x.endsWith('.sql')).sort()) {
+  for (const name of fs.readdirSync('supabase/migrations').filter(x => historical(x)).sort()) {
     if(name.includes('c12_delivery_territory')) continue; // Applied after the existing C9/C11/A138 regression phases.
     if(name.includes('a138_')) continue; // A138 is applied after the frozen A113 regressions below.
     if(name.includes('a113_')) {
@@ -310,9 +313,9 @@ check('full replay also succeeds in mapped stage timestamp order with identical 
     '20261019105706_c11_guarded_payments.sql',
     '20261020112737_a110_c11_rpc_execute_permissions.sql',
     '20261020195527_a113_holyhub_processing_fee_credits.sql',
-    '20261022162816_bind_lister_terms_acceptance.sql',
+    '20261227000100_bind_lister_terms_acceptance.sql',
   ];
-  const earlier = fs.readdirSync('supabase/migrations').filter(x => x.endsWith('.sql') && !x.includes('a138_') && !x.includes('c12_delivery_territory') && !mapped.includes(x)).sort();
+  const earlier = fs.readdirSync('supabase/migrations').filter(x => historical(x) && !x.includes('a138_') && !x.includes('c12_delivery_territory') && !mapped.includes(x)).sort();
   for (const name of [...earlier, ...mapped]) await query(`begin; ${fs.readFileSync(`supabase/migrations/${name}`, 'utf8')} commit;`);
   const fingerprint = `select md5(string_agg(pg_get_functiondef(p.oid), E'\n' order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prokind='f';`;
   assert.equal(await q(fingerprint), await query(fingerprint));

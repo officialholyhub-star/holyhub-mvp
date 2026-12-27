@@ -6,6 +6,7 @@ import { webcrypto } from 'node:crypto';
 import { setImmediate as flush } from 'node:timers/promises';
 import ts from 'typescript';
 import * as runtime from 'react/jsx-runtime';
+import { loadTypescript } from './helpers/load-typescript.mjs';
 import * as images from '../lib/product-images.ts';
 import * as variants from '../lib/product-variants.ts';
 import * as categories from '../lib/product-categories.ts';
@@ -21,6 +22,7 @@ function load(file, dependencies) {
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(source, { exports, crypto: webcrypto, URL, console, process: { env: { NEXT_PUBLIC_SUPABASE_URL: origin } }, require: name => {
     if (name in dependencies) return dependencies[name];
+    if (name === '@/lib/private-images') return loadTypescript('lib/private-images.ts');
     if (name === '@/lib/help-copy') return helpCopy;
     if (name === '@/components/draft-form') return { DraftForm: 'form', ClearDraft: () => null };
     if (name.endsWith('.module.css')) return { default: {} };

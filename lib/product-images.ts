@@ -7,6 +7,12 @@ export function orderedProductImages(images: readonly ProductImage[] | null | un
 }
 
 export function ownedProductImagePath(imageUrl: string, userId: string, supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  const privatePrefix = `/api/private-images/product-images-private/${userId}/`;
+  if (imageUrl.startsWith(privatePrefix)) {
+    const filename = imageUrl.slice(privatePrefix.length);
+    return /^[A-Za-z0-9_.-]+$/.test(filename) && filename !== "." && filename !== ".." ? `${userId}/${filename}` : null;
+  }
+  if (imageUrl.startsWith("/api/private-images/")) return null;
   try {
     const image = new URL(imageUrl);
     if (!supabaseUrl || image.origin !== new URL(supabaseUrl).origin) return null;

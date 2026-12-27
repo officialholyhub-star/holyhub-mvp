@@ -1,0 +1,16 @@
+create role anon;
+create role authenticated;
+create role service_role bypassrls;
+create schema auth;
+grant usage on schema auth to public;
+create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
+create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
+create function auth.role() returns text language sql stable as $$select case when current_user='postgres' then 'service_role' else current_user::text end$$;
+create function auth.jwt() returns jsonb language sql stable as $$select '{"aal":"aal1"}'::jsonb$$;
+create schema storage;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid,bucket_id text,name text,owner uuid);
+create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1,'/') $$;
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon,authenticated;
+grant select,insert,delete on storage.objects to anon,authenticated;

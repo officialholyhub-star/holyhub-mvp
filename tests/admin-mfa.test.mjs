@@ -33,7 +33,7 @@ function setup(options = {}) {
   const supabase = { auth, from(table) {
     calls.push(['table', table]);
     return { select() { return this; }, eq() { return this; }, async maybeSingle() {
-      return table === 'profiles' ? { data: { account_status: options.blocked ? 'blocked' : 'active' }, error: options.profileError }
+      return table === 'profiles' ? { data: { age_18_plus_confirmed_at: '2026-10-01T00:00:00Z', account_status: options.blocked ? 'blocked' : 'active' }, error: options.profileError }
         : { data: options.nonAdmin ? null : { role: 'admin' }, error: options.roleError };
     } };
   } };

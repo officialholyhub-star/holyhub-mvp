@@ -1,3 +1,4 @@
+import { hasAdultConfirmation } from "@/lib/auth/age-assurance";
 import { headers } from "next/headers";
 import { safeInternalPath } from "@/lib/auth/redirect";
 import { redirect } from "next/navigation";
@@ -6,7 +7,7 @@ import { adminNextPath, getAdminMfaState, mfaPath } from "@/lib/auth/admin-mfa";
 
 export type AppRole = "customer" | "lister" | "admin";
 
-export async function requireUser() {
+export async function requireUser(options: { allowUnconfirmed?: boolean } = {}) {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
 
@@ -23,7 +24,7 @@ export async function requireUser() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("account_status")
+    .select("account_status, age_18_plus_confirmed_at")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -32,11 +33,13 @@ export async function requireUser() {
     redirect("/auth/blocked");
   }
 
+  if (!options.allowUnconfirmed && !hasAdultConfirmation(profile)) redirect("/account/confirm-age");
+
   return { supabase, user };
 }
 
 async function requireRoleIdentity(role: AppRole) {
-  const context = await requireUser();
+  const context = await requireUser({ allowUnconfirmed: role === "admin" });
   const { data, error } = await context.supabase
     .from("user_roles")
     .select("role")

@@ -9,6 +9,7 @@ export default function CookiesPage() {
       <LegalSection title="1. What we use">
         <p>HolyHub uses authentication and session cookies through its account system so users can sign in securely and remain authenticated where appropriate.</p>
         <p>The basket uses browser local storage under the key <strong>holyhub-basket</strong> so items you add can remain in your basket on that device.</p>
+        <p>Some setup and seller forms keep unfinished entries in browser session storage so you can recover them in the same tab. Seller application drafts can be restored for up to 24 hours and are cleared after a successful submission.</p>
       </LegalSection>
 
       <LegalSection title="2. Essential storage">

@@ -51,7 +51,7 @@ export function classifyAndSaveFacts(
   account: StripeConnectAccountFacts | null,
   legalCountry?: string | null,
 ): StripeConnectStatusResult {
-  return classifyStripeConnectStatus(account, legalCountry);
+  return classifyStripeConnectStatus(account, legalCountryToStripeCountry(legalCountry));
 }
 
 export async function reconcileSellerStripeMapping(

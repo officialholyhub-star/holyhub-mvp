@@ -7,15 +7,15 @@ export type StripeConnectStatus =
 
 export type StripeConnectAccountFacts = {
   id: string;
-  country: string | null;
-  details_submitted: boolean | null;
-  charges_enabled: boolean | null;
-  payouts_enabled: boolean | null;
-  deleted?: boolean;
+  country?: string | null;
+  details_submitted?: boolean | null;
+  charges_enabled?: boolean | null;
+  payouts_enabled?: boolean | null;
+  deleted?: boolean | void;
   requirements?: {
-    currently_due?: string[];
-    past_due?: string[];
-    pending_verification?: string[];
+    currently_due?: string[] | null;
+    past_due?: string[] | null;
+    pending_verification?: string[] | null;
     disabled_reason?: string | null;
   } | null;
   capabilities?: {

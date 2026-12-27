@@ -68,7 +68,10 @@ async function renderApplication(application, readError, params={}) {
  const f=fixture({applications:application?[application]:[],readError});
  const legalModule=loadTypescript('lib/seller-legal.ts');
  const dependencies={
-  '@/components/draft-form':{DraftForm:'form',ClearDraft:()=>null},
+  '@/components/draft-form':{
+   DraftForm:'form',ClearDraft:()=>null,
+   DraftSubmitButton:loadComponent('components/draft-form.tsx',{'@/lib/form-drafts':loadTypescript('lib/form-drafts.ts')}).DraftSubmitButton,
+  },
   'next/link':{default:props=>React.createElement('a',props),__esModule:true},
   '@/lib/auth/require-user':{requireUser:async()=>({user:{id:'fixture',email:'alex@example.test'},supabase:{from:table=>table==='profiles'?{select(){return this;},eq(){return this;},single:async()=>({data:{full_name:'Alex'}})}:table==='seller_legal_profiles'?{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:null,error:null})}:f.supabase.from(table)}})},
   '@/lib/product-categories':loadTypescript('lib/product-categories.ts'),
@@ -90,6 +93,7 @@ test('new/rejected applications render the exact dropdown and rejected details a
   assert.ok(select);assert.doesNotMatch(html,/<input[^>]*name="category_type"/);
   assert.deepEqual([...select.matchAll(/<option[^>]*value="([^"]+)"/g)].map(match=>match[1].replaceAll('&amp;','&')),[...categories,'__other__']);
   assert.match(html,/Website or social media link \(optional\)/);
+  assert.match(html,/href="\/privacy">Read the Privacy Notice<\/a>/);
   assert.match(html,/final HolyHub Lister Terms/);
   if(application){assert.match(html,/value="Saved brand"/);assert.match(html,/Saved description/);assert.match(html,/Save &amp; resubmit application/);assert.match(html,/name="application_version"/);}
  }

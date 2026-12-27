@@ -13,28 +13,26 @@ export const dynamic = "force-dynamic";
 export default async function StripeConnectPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string; refreshed?: string; return?: string; refresh?: string; onboarding?: string }> }) {
   const params = await searchParams;
   const { supabase, user } = await requireRole("lister");
-  const [mapping, legalResult] = await Promise.all([
-    loadSellerStripeMapping(user.id).catch(() => null),
+  const [mappingResult, legalResult] = await Promise.all([
+    loadSellerStripeMapping(user.id).then(mapping => ({ mapping, failed: false })).catch(() => ({ mapping: null, failed: true })),
     supabase.from("seller_legal_profiles").select(SELLER_LEGAL_FIELDS).eq("user_id", user.id).maybeSingle(),
   ]);
+  let { mapping } = mappingResult;
   const legal = legalResult.data as SellerLegalProfile | null;
-  let status: StripeConnectStatus = mapping?.connect_status ?? "not_started";
-  let available = true;
-  if (!mapping && legalResult.error) available = false;
-  if (params.error) available = false;
-  const statusData = mapping?.connect_status_data as Record<string, unknown> | undefined;
+  let available = !mappingResult.failed && !legalResult.error && !params.error;
   if (mapping?.stripe_account_id && (params.return === "1" || params.refresh === "1")) {
     try {
       const account = await getStripe().accounts.retrieve(mapping.stripe_account_id);
       const { createAdminClient } = await import("@/lib/supabase/admin");
-      await reconcileSellerStripeMapping(createAdminClient(), user.id, account as never, legal?.country);
+      await reconcileSellerStripeMapping(createAdminClient(), user.id, account, legal?.country);
       const reloaded = await loadSellerStripeMapping(user.id);
-      if (reloaded) status = reloaded.connect_status;
+      if (reloaded) mapping = reloaded;
     } catch {
       available = false;
     }
   }
-  const countryMismatch = statusData?.country_mismatch === true;
+  const status: StripeConnectStatus = mapping?.connect_status ?? "not_started";
+  const countryMismatch = mapping?.connect_status_data.country_mismatch === true;
   const underReview = status === "under_review";
   const needsAttention = status === "needs_attention";
   const fresh = statusIsFresh(mapping);
@@ -56,9 +54,9 @@ export default async function StripeConnectPage({ searchParams }: { searchParams
         {!fresh && !params.refreshed && mapping && <p className="muted-small">The saved status may be older than 15 minutes. Refresh to check the latest facts.</p>}
       </div>
       <div className={styles.actions}>
-        {!mapping && <form action={startStripeConnect}><button className="button button-primary" type="submit">Set up payments</button></form>}
-        {mapping && <form action={createStripeAccountLink}><button className="button button-primary" type="submit">Continue in Stripe</button></form>}
-        {mapping && <form action={refreshStripeConnect}><button className="button button-quiet" type="submit">Refresh status</button></form>}
+        {!mappingResult.failed && !mapping?.stripe_account_id && <form action={startStripeConnect}><button className="button button-primary" type="submit">{mapping ? "Retry payment setup" : "Set up payments"}</button></form>}
+        {mapping?.stripe_account_id && <form action={createStripeAccountLink}><button className="button button-primary" type="submit">Continue in Stripe</button></form>}
+        {mapping?.stripe_account_id && <form action={refreshStripeConnect}><button className="button button-quiet" type="submit">Refresh status</button></form>}
       </div>
       <p className="muted-small">{status === "ready" ? "Stripe facts indicate readiness. " : ""}{stripeConnectNextAction(status)}. This setup is separate from live customer payments and does not activate sales.</p>
       <div className={styles.actions}>

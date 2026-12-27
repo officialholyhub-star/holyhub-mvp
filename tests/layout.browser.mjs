@@ -16,7 +16,7 @@ try {
   const page = await browser.newPage();
   for (const width of widths) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const route of ["/", "/marketplace", "/events", "/auth/login", "/auth/signup", "/auth/forgot-password"]) {
+    for (const route of ["/", "/marketplace", "/events", "/auth/login", "/auth/signup", "/auth/forgot-password", "/privacy", "/cookies"]) {
       await page.goto(`${process.env.HOLYHUB_BROWSER_URL ?? "http://127.0.0.1:3000"}${route}`, { waitUntil: "networkidle" });
       const overflow = await page.evaluate(() => [...document.querySelectorAll("body *")].filter(element => element.getBoundingClientRect().right > innerWidth + 1).map(element => `${element.tagName}.${element.className}`).slice(0, 12));
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
@@ -38,7 +38,20 @@ try {
         const columns = await page.locator(".marketplace-grid").first().evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
         assert.equal(columns, width >= 1800 ? 5 : width > 1040 ? 4 : width > 720 ? 3 : 2);
       }
+      if (route === "/privacy") {
+        assert.equal(await page.locator("main h1").textContent(), "HolyHub Privacy Notice");
+        assert.equal(await page.locator("main .legal-section").count(), 10);
+        assert.equal(await page.locator("main a[href='/cookies']").count(), 1);
+      }
+      assert.equal(await page.locator("footer a[href='/privacy']").count(), 1);
       await page.screenshot({ path: path.join(output, `${route.replaceAll("/", "_") || "home"}-${width}.png`), fullPage: true });
+    }
+    if (width === 390) {
+      const base = process.env.HOLYHUB_BROWSER_URL ?? "http://127.0.0.1:3000";
+      const filterResponse = await page.goto(`${base}/marketplace?q=book&q=gift&min=1&min=2`);
+      assert.equal(filterResponse?.status(), 200);
+      assert.equal(await page.locator("#q").inputValue(), "book");
+      assert.equal(await page.locator("#min").inputValue(), "1");
     }
     // Authenticated workspace geometry, without credentials or database writes.
     await page.setContent(`<style>${css}</style><main class="page-shell">

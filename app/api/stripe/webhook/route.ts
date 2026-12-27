@@ -72,6 +72,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
   }
 
+  if (event.livemode) {
+    return NextResponse.json({ error: "This release accepts Stripe test events only." }, { status: 400 });
+  }
+
   if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
     try {
       const { stripeConnectWebhookAccountId } = await import("@/lib/stripe-connect-server");
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
         if (event.type === "account.updated") {
           const account = event.data.object as unknown as Stripe.Account;
           const { reconcileSellerStripeMapping } = await import("@/lib/stripe-connect-server");
-          await reconcileSellerStripeMapping(admin, mapping.seller_user_id, account as never, legal?.country ?? null);
+          await reconcileSellerStripeMapping(admin, mapping.seller_user_id, account, legal?.country ?? null);
         } else {
           const now = new Date().toISOString();
           const { error: statusError } = await admin
@@ -152,8 +156,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const shippingDetails = session.collected_information?.shipping_details;
-    const address = shippingDetails?.address;
     const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
     const admin = createAdminClient();
     const { data: orderId, error } = await admin.rpc("process_checkout_payment", {
@@ -163,14 +165,7 @@ export async function POST(request: Request) {
       p_amount_total: session.amount_total,
       p_currency: session.currency,
       p_payment_intent_id: paymentIntentId,
-      p_delivery_address: {
-        delivery_recipient_name: shippingDetails?.name ?? null,
-        delivery_address_line1: address?.line1 ?? null,
-        delivery_address_line2: address?.line2 ?? null,
-        delivery_city: address?.city ?? null,
-        delivery_postcode: address?.postal_code ?? null,
-        delivery_country: address?.country ?? null,
-      },
+      p_delivery_address: {}, // The database uses the immutable HolyHub checkout snapshot.
     });
     if (error) {
       console.error("Stripe checkout transaction failed", { ...context, status, code: error.code, reason: databaseFailureReason(error.code, error.message) });

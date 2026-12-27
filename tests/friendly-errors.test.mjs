@@ -91,7 +91,7 @@ test('admin product zero-row and failed updates never report success or clean sn
 });
 test('failed storefront load cannot render an editable settings form', async () => {
   const Page = load('app/lister/storefront/page.tsx', { '@/lib/auth/require-user': { requireRole: async () => ({ user: { id: 'lister' }, supabase: { from: () => query({ data: null, error: { message: 'private' } }) } }) }, '@/app/lister/actions': { saveStorefront() {} } }).default;
-  const html = renderToStaticMarkup(await Page());
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
   assert.match(html, /couldn’t load|couldn&#x27;t load/i); assert.match(html, /Try again/); assert.doesNotMatch(html, /<form|name="business_name"|private/);
 });
 test('failed catalogue/count queries are unavailable, never an empty catalogue or zero waiting', async () => {

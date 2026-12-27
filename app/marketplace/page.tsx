@@ -11,6 +11,7 @@ import { decodeDisplayText } from "@/lib/display-text";
 export const dynamic = "force-dynamic";
 
 type MarketplaceParams = { q?: string; category?: string; min?: string; max?: string; sort?: string };
+type MarketplaceSearchParams = { [Key in keyof MarketplaceParams]: string | string[] };
 
 const categoryIcons = {
   "Clothing & Accessories": "activity",
@@ -40,8 +41,16 @@ function marketplaceHref(params: MarketplaceParams, category: string) {
   return suffix ? `/marketplace?${suffix}` : "/marketplace";
 }
 
-export default async function MarketplacePage({ searchParams }: { searchParams: Promise<MarketplaceParams> }) {
-  const params = await searchParams;
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function MarketplacePage({ searchParams }: { searchParams: Promise<MarketplaceSearchParams> }) {
+  const raw = await searchParams;
+  const params = {
+    q: firstValue(raw.q), category: firstValue(raw.category),
+    min: firstValue(raw.min), max: firstValue(raw.max), sort: firstValue(raw.sort),
+  };
   const search = (params.q?.trim() ?? "").replace(/[,%()]/g, " ").replace(/\s+/g, " ").trim();
   const mappedCategory = productCategoryLabel(params.category?.trim() ?? "");
   const category = isCustomerProductCategory(mappedCategory) ? mappedCategory : "";

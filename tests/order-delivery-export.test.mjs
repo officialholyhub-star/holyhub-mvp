@@ -96,7 +96,7 @@ const otherId = '22222222-2222-4222-8222-222222222222';
 const deliveredId = '33333333-3333-4333-8333-333333333333';
 function exportRoute() {
   const tables = {
-    seller_orders: [
+    seller_fulfilment: [
       { id: ownId, order_id: 'shared', seller_user_id: 'seller-a', fulfilment_status: 'pending', carrier: 'Other', carrier_other: 'Local courier', orders: { user_id: 'customer-a', created_at: '2026-10-01', ...address } },
       { id: otherId, order_id: 'private', seller_user_id: 'seller-b', fulfilment_status: 'pending', orders: { user_id: 'customer-b', delivery_address_line1: 'SECRET ADDRESS' } },
       { id: deliveredId, order_id: 'delivered', seller_user_id: 'seller-a', fulfilment_status: 'delivered', orders: { user_id: 'customer-a', ...address } },
@@ -138,15 +138,16 @@ test('selected export accepts repeated and comma-separated IDs but excludes anot
     assert.ok(csv.includes('Local courier'));
     assert.equal(csv.split('\r\n').filter(Boolean).length, 3);
     assert.ok(!csv.includes('SECRET'));
+    assert.doesNotMatch(csv, /Customer email|@example|customer-a/);
     assert.ok(!csv.includes('Delivered item'));
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
 });
-test('unfulfilled export preserves filtering; selected export can include delivered orders', async () => {
+test('unfulfilled export preserves filtering; selected export excludes delivered orders', async () => {
   const unfulfilled = await exportRoute()(new Request('https://example.com/export?scope=unfulfilled'));
   assert.ok(!(await unfulfilled.text()).includes('Delivered item'));
   const selected = await exportRoute()(new Request(`https://example.com/export?scope=selected&ids=${deliveredId}`));
-  assert.ok((await selected.text()).includes('Delivered item'));
+  assert.ok(!(await selected.text()).includes('Delivered item'));
 });
 test('foreign-only selection exports no customer data; empty, malformed and invalid-scope requests are rejected', async () => {
   const foreign = await exportRoute()(new Request(`https://example.com/export?scope=selected&ids=${otherId}`));
@@ -167,7 +168,7 @@ test('customer page filters to its owner and the migration retains customer/sell
 });
 
 test('lister page shows only its delivery address, items and selected-order controls', async () => {
-  const db = database({ seller_orders: [
+  const db = database({ seller_orders: [{seller_user_id: 'seller-a', fulfilment_status: 'pending'}], seller_fulfilment: [
     { id: ownId, order_id: 'own-order', seller_user_id: 'seller-a', fulfilment_status: 'pending', orders: { user_id: 'customer-a', ...address } },
     { id: otherId, order_id: 'other-order', seller_user_id: 'seller-b', fulfilment_status: 'pending', orders: { user_id: 'customer-b', delivery_address_line1: 'SECRET ADDRESS' } },
   ], order_items: [

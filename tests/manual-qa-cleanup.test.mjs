@@ -97,7 +97,7 @@ test('listing allowance wording is correct below, at and above ten', async () =>
   }
 });
 
-test('delete-account confirmation is explicit and honestly opens email rather than deleting', async () => {
+test('delete-account confirmation requires both fields before recording', async () => {
   const { default: Page } = ui('app/account/delete/page.tsx', {
     '@/lib/auth/require-user': { requireUser: async () => ({ user: { id: 'account-test' } }) },
     '@/components/account-deletion-request': { AccountDeletionRequest: () => null },
@@ -107,24 +107,15 @@ test('delete-account confirmation is explicit and honestly opens email rather th
   assert.match(html, /Historical completed orders alone do not prevent account closure/);
   assert.match(html, /unresolved orders, payouts, refunds/);
   assert.match(html, /tax, legal or other records/);
-  for (const [confirmation, acknowledged, shouldOpen] of [['', false, false], ['DELETE', false, false], ['wrong', true, false], ['DELETE', true, true]]) {
-    const values = [confirmation, acknowledged, false]; let index = 0;
-    const location = { href: '' };
-    const { AccountDeletionRequest } = ui('components/account-deletion-request.tsx', {
-      react: { useState: () => [values[index++], () => {}] },
-      'next/link': props => React.createElement('a', props),
-    }, { window: { location } });
-    const form = AccountDeletionRequest({ accountId: 'account-test' });
-    const markup = renderToStaticMarkup(form);
-    assert.match(markup, /Are you sure/);
-    assert.match(markup, /does not delete your account immediately/);
-    assert.match(markup, /href="\/account">Cancel/);
-    form.props.onSubmit({ preventDefault() {} });
-    assert.equal(Boolean(location.href), shouldOpen);
-    if (shouldOpen) {
-      assert.match(location.href, /^mailto:/);
-      assert.match(decodeURIComponent(location.href), /Please permanently close my HolyHub account/);
-      assert.match(decodeURIComponent(location.href), /Account reference: account-test/);
-    }
+  let calls = 0;
+  const { requestClosure } = ui('app/account/delete/actions.ts', {
+    '@/lib/auth/require-user': { requireUser: async () => ({ supabase: { rpc: async name => { assert.equal(name, 'request_account_closure'); calls++; return {data: 'ticket'}; } } }) },
+  });
+  for (const [confirmation, checked] of [['', false], ['DELETE', false], ['wrong', true], ['DELETE', true]]) {
+    const form = new FormData(); form.set('confirmation', confirmation);
+    if (checked) form.set('acknowledged','yes');
+    const result = await requestClosure('', form);
+    assert.equal(result.includes('ticket'), checked && confirmation === 'DELETE');
   }
+  assert.equal(calls, 1);
 });

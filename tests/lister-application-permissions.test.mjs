@@ -59,7 +59,7 @@ test('A-191 application creation and moderation in disposable PostgreSQL', { ski
       ${read('supabase/migrations/002_lister_applications.sql')}
       ${read('supabase/migrations/007_lister_review_workflow.sql')}
       ${read('supabase/migrations/20261026230750_c2_admin_aal2.sql')}
-      ${read('.c13-approved-artifacts/20261028222500_c13_age_assurance.sql')}
+      ${read('supabase/migrations/20261028222500_c13_age_assurance.sql')}
       insert into auth.users(id,raw_user_meta_data) values
         ('${adult}','{"age_18_plus_confirmed":true}'),('${other}','{"age_18_plus_confirmed":true}'),
         ('${unconfirmed}','{}'),('${admin}','{"age_18_plus_confirmed":true}');
@@ -68,7 +68,7 @@ test('A-191 application creation and moderation in disposable PostgreSQL', { ski
 
     // Replay the exact C13 helper/profile/application DDL from the pinned artifact.
     // Other tables/Storage are outside this fixture; no substitute adult helper.
-    const guards = read('.c13-approved-artifacts/20261030124710_c13_adult_mutation_guards.sql');
+    const guards = read('supabase/migrations/20261030124710_c13_adult_mutation_guards.sql');
     const start = guards.indexOf('-- A-173:');
     const end = guards.indexOf('create policy c13_adult_insert on public.lister_storefronts');
     assert.ok(start >= 0 && end > start);

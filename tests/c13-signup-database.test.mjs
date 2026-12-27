@@ -44,7 +44,7 @@ test('C13 signup declaration in disposable network-isolated PostgreSQL', { skip:
       ${read('supabase/migrations/20261026230750_c2_admin_aal2.sql')}`);
     const existing = randomUUID(), confirmed = randomUUID();
     sql(insert(existing, "'{}'::jsonb"));
-    sql(read('.c13-approved-artifacts/20261028222500_c13_age_assurance.sql'));
+    sql(read('supabase/migrations/20261028222500_c13_age_assurance.sql'));
     sql(insert(confirmed, `'${JSON.stringify({ age_18_plus_confirmed: true })}'::jsonb`));
     sql(`insert into public.user_roles(user_id,role) values('${existing}','admin');
       grant select(id,full_name) on public.profiles to service_role;`);

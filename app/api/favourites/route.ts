@@ -1,3 +1,4 @@
+import { isAdultConfirmed } from "@/lib/auth/age-assurance";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
   const { supabase, user } = await getContext();
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
+  if (!await isAdultConfirmed(supabase, user.id)) return NextResponse.json({ error: "Confirm you are aged 18 or over", next: "/account/confirm-age" }, { status: 403 });
+
   const productId = await readProductId(request);
   if (!productId) return NextResponse.json({ error: "Invalid product" }, { status: 400 });
 
@@ -36,6 +39,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const { supabase, user } = await getContext();
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+
+  if (!await isAdultConfirmed(supabase, user.id)) return NextResponse.json({ error: "Confirm you are aged 18 or over", next: "/account/confirm-age" }, { status: 403 });
 
   const productId = await readProductId(request);
   if (!productId) return NextResponse.json({ error: "Invalid product" }, { status: 400 });

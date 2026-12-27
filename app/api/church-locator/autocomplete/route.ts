@@ -1,3 +1,4 @@
+import { isAdultConfirmed } from "@/lib/auth/age-assurance";
 import { type NextRequest, NextResponse } from "next/server";
 import { isPlacesConfigured, mapChurchSuggestions } from "@/lib/church-places";
 import { createClient } from "@/lib/supabase/server";
@@ -6,6 +7,8 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "authentication_required" }, { status: 401 });
+
+  if (!await isAdultConfirmed(supabase, user.id)) return NextResponse.json({ error: "Confirm you are aged 18 or over", next: "/account/confirm-age" }, { status: 403 });
 
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!isPlacesConfigured(apiKey)) return NextResponse.json({ available: false, suggestions: [] });

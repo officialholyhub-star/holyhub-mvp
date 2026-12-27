@@ -22,6 +22,7 @@ const states = {
 const browser = await chromium.launch({ executablePath: process.env.HOLYHUB_CHROMIUM_PATH ?? "/home/codespace/.cache/ms-playwright/chromium-1193/chrome-linux/chrome", headless: true });
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1100 });
     for (const [state, options] of Object.entries(states)) {
@@ -30,9 +31,12 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${state} overflows at ${width}`);
       assert.equal(await page.getByText("Explore Marketplace").count(), 0);
       const actions = page.getByRole("navigation", { name: "Your account" });
-      for (const [name, href] of [["My Orders", "/account/orders"], ["Favourites", "/account/favourites"], ["Password / Security", "/auth/forgot-password"]]) {
+      for (const [name, href] of [["My orders", "/account/orders"], ["Favourites", "/account/favourites"]]) {
         assert.equal(await actions.getByRole("link", { name: new RegExp(name) }).getAttribute("href"), href);
       }
+      assert.equal(await page.getByRole("link", { name: "Reset password" }).getAttribute("href"), "/auth/forgot-password");
+      assert.equal(await page.locator('a[href*="/account/setup"]').count(), 0);
+      assert.equal(await page.getByText("Personalise HolyHub").count(), 0);
       const shell = await page.locator(".page-shell").boundingBox();
       const account = await page.locator(".customer-space").boundingBox();
       assert.ok(Math.abs(account.width - shell.width) < 1, `${state} account nested cap at ${width}`);

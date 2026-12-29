@@ -26,5 +26,7 @@ test('leaving and resuming stores an account cookie and preserves role checks', 
   assert.equal(writes[0][1], '4:later');
   assert.equal(writes[0][2].httpOnly, true);
   form.delete('later'); form.set('step','6');
+  await assert.rejects(advanceOnboarding(form), /\/lister\/onboarding$/);
+  form.set('open_product','1');
   await assert.rejects(advanceOnboarding(form), /\/lister\/products\/new\?onboarding=1/);
 });

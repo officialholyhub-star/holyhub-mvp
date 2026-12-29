@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,6 +15,7 @@ export async function reviewProductListing(formData: FormData) {
   await requireRole("admin");
   const productId = clean(formData.get("product_id"));
   const decision = clean(formData.get("decision"));
+  if (PRIVATE_PILOT && decision === "approve") redirect("/admin/products?error=Private%20drafts%20only");
   const expectedVersion = clean(formData.get("product_version"));
   const presets = formData.getAll("rejection_preset").filter((value): value is string => typeof value === "string");
   const customNote = clean(formData.get("review_note"));

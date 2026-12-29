@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { cookies } from "next/headers";
 import { onboardingCookie } from "@/lib/lister-onboarding";
 import { revalidatePath } from "next/cache";
@@ -118,7 +119,7 @@ export async function saveStorefront(_previousState: StorefrontFormState, formDa
     return { error: "We couldn't confirm your shop was saved. Your entered details are still here. Refresh to check the latest settings before trying again." };
   }
   if (existingStorefront?.logo_url && existingStorefront.logo_url !== logoUrl) {
-    await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
+    if (!PRIVATE_PILOT) await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
   }
   revalidatePath("/lister/storefront");
   revalidatePath("/marketplace");
@@ -151,7 +152,7 @@ function productValues(formData: FormData, userId: string, existingImages: reado
   const price = parsePrice(priceValue);
   const stockQuantity = parseStockQuantity(stockQuantityValue);
   const sizeGuideUrl = clean(formData.get("size_guide_url"));
-  const isPublished = formData.get("publication_action") === "publish";
+  const isPublished = !PRIVATE_PILOT && formData.get("publication_action") === "publish";
 
   const imageIsAllowed = !imageUrl || existingImages.includes(imageUrl) || ownedProductImagePath(imageUrl, userId) !== null;
   if (!name || name.length > 150 || !description || description.length > 1000 || !isAllowedProductCategory(categoryType, existingCategory) || price === null || stockQuantity === null || imageUrl.length > 500 || sizeGuideUrl.length > 500 || !isValidHttpUrl(sizeGuideUrl) || !imageIsAllowed) {
@@ -180,6 +181,7 @@ export async function createProduct(formData: FormData) {
   const { supabase, user } = await requireRole("lister");
   const newProductPath = formData.get("onboarding") === "1" ? "/lister/products/new?onboarding=1" : "/lister/products/new";
   const images = submittedImages(formData);
+  if (PRIVATE_PILOT && formData.get("publication_action") === "publish") redirect("/lister/products?error=Private%20drafts%20only");
   if (formData.get("publication_action") === "publish" && !images.length) {
     redirect(messageUrl(newProductPath, "error", "Add at least one product image before submitting this product for review."));
   }
@@ -220,6 +222,7 @@ export async function updateProduct(formData: FormData) {
   }
   const images = submittedImages(formData);
   const existingImages = orderedProductImages(existingProduct.product_images, existingProduct.image_url);
+  if (PRIVATE_PILOT && formData.get("publication_action") === "publish") redirect("/lister/products?error=Private%20drafts%20only");
   if (formData.get("publication_action") === "publish" && !images.length) {
     redirect(messageUrl(`/lister/products/${productId}/edit`, "error", "Add at least one product image before submitting this product for review."));
   }

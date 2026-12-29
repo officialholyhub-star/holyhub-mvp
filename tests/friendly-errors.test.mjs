@@ -80,6 +80,7 @@ test('admin product zero-row and failed updates never report success or clean sn
   for (const result of [{ data: null, error: null }, { data: null, error: { message: 'private' } }, { data: { id: 'product' }, error: null }]) {
     const tables = [];
     const action = load('app/admin/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false }, // Exercise the underlying non-pilot flow.
       'next/navigation': { redirect }, 'next/cache': { revalidatePath() {} },
       '@/lib/auth/require-user': { requireRole: async () => ({}) },
       '@/lib/supabase/admin': { createAdminClient: () => ({ from(table) { tables.push(table); return { ...query(result), update() { return this; }, delete() { return this; } }; } }) },

@@ -108,14 +108,15 @@ try {
   assert.equal(await page.getByRole('img', {name:'Everyday tee — photo 1'}).isVisible(), true);
   await page.getByRole('button', {name:'Back', exact:true}).click();
   await page.getByRole('button', {name:'Continue →'}).click();
-  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  assert.ok(await page.getByRole('button',{name:'Publish',exact:true}).isDisabled());
+  await page.getByRole('button',{name:'Save as draft',exact:true}).click();
   await page.waitForFunction(()=>window.saved);
-  assert.equal(await page.evaluate(()=>window.saved.publication_action),'publish');
+  assert.equal(await page.evaluate(()=>window.saved.publication_action),'draft');
   assert.equal(await page.evaluate(()=>window.saved.variant_M),'4');
   assert.equal(await page.evaluate(()=>window.saved.onboarding),'1');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`Overflow at ${width}`);
   await page.screenshot({path:`${output}/review-${width}.png`,fullPage:true});
-  console.log(`PASS ${width}px: validation, apparel variants, delivery, review submission, actual new/edit route dropdowns, six onboarding/dashboard screens and no overflow`);
+  console.log(`PASS ${width}px: validation, apparel variants, delivery, private draft, actual new/edit route dropdowns, six onboarding/dashboard screens and no overflow`);
  }
  await page.emulateMedia({reducedMotion:'reduce'});
  assert.equal(await page.locator('.shell').evaluate(el=>getComputedStyle(el).animationName),'none');

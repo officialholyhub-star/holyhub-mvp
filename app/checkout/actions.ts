@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -34,6 +35,7 @@ function parseBasket(value: string) {
 }
 
 export async function startCheckout(formData: FormData) {
+  if (PRIVATE_PILOT) checkoutError("Checkout is disabled during the private pilot.");
   if (singleText(formData, "accept_terms") !== "on") checkoutError("Please agree to the HolyHub terms before checkout.");
   const basket = parseBasket(singleText(formData, "basket") ?? "");
   if (!basket) checkoutError("Your basket is invalid. Please review it and try again.");

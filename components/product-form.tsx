@@ -1,5 +1,6 @@
 "use client";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -163,9 +164,9 @@ export function ProductForm({ action, userId, product, error, children, guided =
         </div>
         </fieldset>
         {guidedMode && <fieldset className={styles.section} hidden={step !== 3}><legend>Delivery</legend><p className={setupStyles.info}>You’ll package and send orders directly to your customers.</p><p>Dispatch from: United Kingdom · Delivery charge: {Number(deliveryCharge) === 0 ? "Free delivery" : `£${Number(deliveryCharge).toFixed(2)} delivery per order`}</p><a href="/lister/storefront" target="_blank" rel="noreferrer">Change dispatch & delivery charge settings (opens a new tab)</a></fieldset>}
-        <fieldset className={styles.section} hidden={guidedMode && step !== 4}><legend>Review & submit</legend>
-        {guidedMode && <><article className={setupStyles.preview}><div className={setupStyles.reviewImages}>{review.images.map((url, index) => <Image key={url} src={url} alt={`${review.name || "Product"} — photo ${index + 1}`} width={240} height={240} unoptimized />)}</div><h3>{review.name}</h3><p>{review.description}</p><strong>£{Number(review.price).toFixed(2)} · {review.category}</strong></article><p>Check your photos, details and stock using the steps above. HolyHub will review your product before it appears in the marketplace.</p></>}
-        <p className={setupStyles.info}>Publish submits your listing for HolyHub review before it can appear in the marketplace. Archive hides an existing listing without deleting it; it remains available here as a draft.</p>
+        <fieldset className={styles.section} hidden={guidedMode && step !== 4}><legend>Review & save</legend>
+        {guidedMode && <><article className={setupStyles.preview}><div className={setupStyles.reviewImages}>{review.images.map((url, index) => <Image key={url} src={url} alt={`${review.name || "Product"} — photo ${index + 1}`} width={240} height={240} unoptimized />)}</div><h3>{review.name}</h3><p>{review.description}</p><strong>£{Number(review.price).toFixed(2)} · {review.category}</strong></article><p>Check your photos, details and stock using the steps above. Save a private draft to return to later.</p></>}
+        <p className={setupStyles.info}>Publication is disabled during the private pilot. Drafts do not use your first 10 free listings.</p>
         <ProductSaveButton uploading={isUploading} editing={!!product} />
         </fieldset>
         {guidedMode && <div className={setupStyles.actions}>{step > 0 && <button type="button" className="button button-quiet" onClick={()=>setStep(step-1)}>Back</button>}{step < 4 && <button type="button" className="button button-primary" disabled={isUploading} onClick={nextStep}>Continue →</button>}</div>}
@@ -180,7 +181,7 @@ function ProductSaveButton({ uploading, editing }: { uploading: boolean; editing
   const { pending } = useFormStatus();
   return <div className="row-actions">
     <button className="button button-quiet" type="submit" name="publication_action" value="draft" disabled={uploading || pending}>Save as draft</button>
-    <button className="button button-primary" type="submit" name="publication_action" value="publish" disabled={uploading || pending}>{pending ? "Saving product…" : uploading ? "Uploading image…" : "Publish"}</button>
+    <button className="button button-primary" type="submit" name="publication_action" value="publish" disabled={PRIVATE_PILOT || uploading || pending}>{pending ? "Saving product…" : uploading ? "Uploading image…" : "Publish"}</button>
     {editing && <button className="button button-secondary" type="submit" name="publication_action" value="archive" formNoValidate disabled={uploading || pending}>Archive</button>}
   </div>;
 }

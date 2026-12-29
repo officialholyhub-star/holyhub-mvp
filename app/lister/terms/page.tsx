@@ -50,6 +50,7 @@ export default async function ListerTermsAcceptancePage({ searchParams }: { sear
       </div>}
 
       {current && !currentResult.error && !accepted && !acceptanceError && <form action={acceptListerTerms} className="form">
+        {params.onboarding === "1" && <input type="hidden" name="onboarding" value="1" />}
         <input type="hidden" name="terms_version" value={current.version} />
         <input type="hidden" name="terms_sha256" value={current.content_sha256} />
         <p><strong>Current version:</strong> {current.version}</p>

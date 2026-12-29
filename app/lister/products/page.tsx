@@ -15,7 +15,7 @@ export default async function ListerProductsPage({ searchParams }: { searchParam
   const { supabase, user } = await requireRole("lister");
   const [{ data: products, error: productsError }, { count: productCount, error: countError }] = await Promise.all([
     supabase.from("products").select("id, name, category_type, price, stock_quantity, is_published, review_status, review_reason, created_at").eq("lister_user_id", user.id).order("created_at", { ascending: false }),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("lister_user_id", user.id),
+    supabase.from("products").select("id", { count: "exact", head: true }).eq("lister_user_id", user.id).in("review_status", ["pending", "approved", "rejected"]),
   ]);
 
   return (
@@ -34,7 +34,7 @@ export default async function ListerProductsPage({ searchParams }: { searchParam
       {params.error && <p className="notice notice-error">{params.error}</p>}
       {params.saved && <ClearDraft draftKey={`hh-product-draft-${user.id}-${params.saved}`} />}
       {params.message && <p className="notice notice-success">{params.message}</p>}
-      {countError || productCount == null ? <p role="alert">Listing count unavailable. Refresh to try again.</p> : <p className="notice notice-info">{(productCount ?? 0) < 10 ? `${productCount ?? 0} of your 10 free listings used · ${10 - (productCount ?? 0)} remaining.` : productCount === 10 ? "Your 10 free listings are used." : `Your first 10 listings are free; ${(productCount ?? 0) - 10} ${(productCount ?? 0) - 10 === 1 ? "listing is" : "listings are"} beyond your free allowance.`} Additional listings are £0.20 each; billing is not enabled in this stage.</p>}
+      {countError || productCount == null ? <p role="alert">Listing count unavailable. Refresh to try again.</p> : <p className="notice notice-info">{(productCount ?? 0) < 10 ? `${productCount ?? 0} of your 10 free listings used · ${10 - (productCount ?? 0)} remaining.` : productCount === 10 ? "Your 10 free listings are used." : `Your first 10 listings are free; ${(productCount ?? 0) - 10} ${(productCount ?? 0) - 10 === 1 ? "listing is" : "listings are"} beyond your free allowance.`} Private drafts are free. Billing is disabled.</p>}
       {productsError ? <p className="notice notice-error" role="alert">Your products could not be loaded. Please refresh to try again.</p> : products?.length ? (
         <div className="product-list">
           <ListingStage products={products} publiclyAvailable={(await loadListerActivation(supabase, user.id)).ready} />

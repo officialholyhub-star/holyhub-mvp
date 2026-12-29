@@ -37,6 +37,7 @@ export function ListerSetupChecklist({
   activation,
   products,
   catalogueError,
+  returnsStatus,
   stripeStatus = "not_started",
 }: {
   shop: { business_name: string } | null;
@@ -44,6 +45,7 @@ export function ListerSetupChecklist({
   activation: ListerActivation;
   products: ListingProgress[];
   catalogueError: boolean;
+  returnsStatus?: "unknown" | "saved" | "missing";
   stripeStatus?: StripeConnectStatus;
 }) {
   const identityState = gateState(activation.identity.state);
@@ -72,6 +74,8 @@ export function ListerSetupChecklist({
     productItem = { title: "Product listings", state: "pending", status: "Status unavailable", detail: "Refresh to check your saved products.", href: "/lister/products", action: "View products" };
   } else if (rejected) {
     productItem = { title: "Product listings", state: "attention", status: "Changes needed", detail: rejected.review_reason || "Review the feedback and update your product.", href: `/lister/products/${rejected.id}/edit`, action: "Edit product" };
+  } else if (draft && returnsStatus) {
+    productItem = { title: "Product listings", state: "complete", status: "Private draft saved", detail: "Only you and authorised reviewers can see this draft.", href: `/lister/products/${draft.id}/edit`, action: "Edit draft" };
   } else if (draft) {
     productItem = { title: "Product listings", state: "attention", status: "Draft to finish", detail: "Complete your product details before submitting it for review.", href: `/lister/products/${draft.id}/edit`, action: "Finish product" };
   } else if (awaitingReview) {
@@ -116,7 +120,14 @@ export function ListerSetupChecklist({
       href: "/lister/terms",
       action: termsState === "complete" ? "View Terms status" : "Check Terms",
     },
-    stripeItem,
+    returnsStatus ? {
+      title: "Returns address",
+      state: returnsStatus === "saved" ? "complete" : returnsStatus === "unknown" ? "pending" : "attention",
+      status: returnsStatus === "saved" ? "Saved" : returnsStatus === "unknown" ? "Status unavailable" : "Choose an address",
+      detail: "Reuse your business address or save a separate address for returns. Stripe can wait until later.",
+      href: "/lister/returns-address",
+      action: "Review returns address",
+    } : stripeItem,
     productItem,
   ];
   const completeCount = items.filter(item => item.state === "complete").length;

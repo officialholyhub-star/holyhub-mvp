@@ -17,6 +17,7 @@ async function checkout({ role = 'customer', gate = '', seller = 'b', result = f
     },
   };
   const { startCheckout } = loadTypescript('app/checkout/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false }, // Exercise the underlying non-pilot flow.
     'next/navigation': { redirect: url => { throw new Error(`redirect:${url}`); } },
     'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers() },
     '@/lib/auth/require-user': { requireUser: async () => ({ supabase, user: { id: role } }) },

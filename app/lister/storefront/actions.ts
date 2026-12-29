@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -135,7 +136,7 @@ export async function saveStorefront(
   }
 
   if (existingStorefront?.logo_url && existingStorefront.logo_url !== logoUrl) {
-    await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
+    if (!PRIVATE_PILOT) await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
   }
 
   revalidatePath("/lister/storefront");

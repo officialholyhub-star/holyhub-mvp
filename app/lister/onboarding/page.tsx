@@ -32,7 +32,7 @@ export default async function OnboardingPage() {
   } : null);
   const savedStep = onboardingStep((await cookies()).get(onboardingCookie(user.id))?.value);
   const activation = await loadListerActivation(supabase, user.id);
-  const step = !reusedShop && savedStep > 2 ? 2 : reusedShop && savedStep === 1 ? 3 : savedStep;
+  const step = !shop && savedStep > 2 ? 2 : savedStep;
   let stripeStatus: StripeConnectStatus = "not_started";
   let stripeStatusUnavailable = false;
   try {
@@ -50,13 +50,13 @@ export default async function OnboardingPage() {
     <div className={styles.panel} key={step}>
     {step === 1 && <><h1>Welcome to HolyHub 💙</h1><p className="lead">Let’s get your shop ready.</p><p>You can be ready to start listing in just a few minutes.</p></>}
     {step === 2 && <><h1>Shop profile and delivery details</h1><p>A few details to help customers get to know you. We’ve reused your approved application details where available.</p><StorefrontForm action={saveStorefront} userId={user.id} storefront={reusedShop} onboarding /></>}
-    {step === 3 && <><ClearDraft draftKey={`hh-shop-draft-${user.id}`} /><p role="status">Shop saved</p><h1>Seller details</h1><p>Submit your seller details for HolyHub verification. You can continue preparing while review is pending.</p><Link className="button button-primary" href="/lister/legal-details?onboarding=1">Review seller details →</Link></>}
+    {step === 3 && <><ClearDraft draftKey={`hh-shop-draft-${user.id}`} /><p role="status">Shop saved</p><h1>Seller details</h1><p>Submit your seller details for HolyHub verification. You can continue preparing while review is pending.</p><Link className="button button-primary" href="/lister/legal-details?onboarding=1">Review seller details →</Link> <Link href="/lister/returns-address">Choose your returns address</Link></>}
     {step === 4 && <><h1>Lister Terms</h1><p>{activation.terms.state === "waiting" ? "Final Lister Terms are under legal review. This step is waiting on HolyHub; you can continue preparing your shop and products." : activation.terms.state === "complete" ? "You have accepted the current version." : activation.terms.state === "error" ? "Terms status could not be loaded. Refresh before checking again." : "A current version is available for you to read and accept."}</p><Link className="button button-quiet" href="/lister/terms?onboarding=1">Check Lister Terms status →</Link></>}
-    {step === 5 && <><h1>Set up payments with Stripe</h1><p>Complete secure Stripe Express onboarding when it is available for your verified seller country.</p><p><strong>Status:</strong> {stripeStatusUnavailable ? "Temporarily unavailable. Refresh to try again." : stripeConnectStatusLabel(stripeStatus)}</p><Link className="button button-primary" href="/lister/stripe-connect?onboarding=1">Open secure payment setup →</Link></>}
+    {step === 5 && <><h1>Set up payments with Stripe</h1><p>You can set up Stripe later. Continue to prepare private drafts without a payment account.</p><p><strong>Status:</strong> {stripeStatusUnavailable ? "Temporarily unavailable. Refresh to try again." : stripeConnectStatusLabel(stripeStatus)}</p><Link className="button button-primary" href="/lister/stripe-connect?onboarding=1">View payment setup options →</Link></>}
     {step === 6 && <><h1>Prepare your products</h1><p>Have these handy. We’ll guide you through the rest.</p><p><Link href="/lister/products/bulk">Adding lots of products? Bulk upload with CSV →</Link></p><ul className={styles.list}>{['Product photos','Product name + description','Price','Sizes/variants if applicable','Stock quantity','Delivery information'].map((item,i)=><li key={item} style={{animationDelay:`${i*60}ms`}}><span className={styles.check} aria-hidden="true">{i+1}</span>{item}</li>)}</ul></>}
     <div className={styles.actions}>
     {step > 2 && <form action={advanceOnboarding}><button className="button button-quiet" name="step" value={step-1}>Back</button></form>}
-    {step !== 2 && <form action={advanceOnboarding}><input type="hidden" name="step" value={Math.min(step+1,6)} /><button className="button button-primary">Continue →</button></form>}
+    {step !== 2 && <form action={advanceOnboarding}><input type="hidden" name="step" value={Math.min(step+1,6)} />{step === 6 && <input type="hidden" name="open_product" value="1" />}<button className="button button-primary">{step === 5 ? "Skip Stripe for now →" : "Continue →"}</button></form>}
     {step !== 2 && <form action={advanceOnboarding}><input type="hidden" name="step" value={step}/><input type="hidden" name="later" value="1"/><button className="button button-quiet">Finish later</button></form>}
     </div></div>
   </section>;

@@ -9,8 +9,6 @@ import { advanceOnboarding } from "./actions";
 import { saveStorefront } from "@/app/lister/storefront/actions";
 import { StorefrontForm } from "@/components/storefront-form";
 import { getListerApplication } from "@/lib/lister-applications";
-import { loadSellerStripeMapping } from "@/lib/stripe-connect-server";
-import { stripeConnectStatusLabel, type StripeConnectStatus } from "@/lib/stripe-connect";
 import styles from "@/components/lister-onboarding.module.css";
 export default async function OnboardingPage() {
   const { user, supabase } = await requireRole("lister");
@@ -30,18 +28,12 @@ export default async function OnboardingPage() {
     dispatch_window: null,
     dispatch_custom_timeframe: null,
   } : null);
-  const savedStep = onboardingStep((await cookies()).get(onboardingCookie(user.id))?.value);
+  const progress = await supabase.from("lister_progress").select("step").eq("user_id", user.id).maybeSingle();
+  if (progress.error) return <p role="alert">Couldn’t load setup progress. Refresh to try again.</p>;
+  const legacy = (await cookies()).get(onboardingCookie(user.id))?.value;
+  const savedStep = progress.data?.step ?? (legacy ? onboardingStep(legacy) : shop ? 3 : 1);
   const activation = await loadListerActivation(supabase, user.id);
   const step = !shop && savedStep > 2 ? 2 : savedStep;
-  let stripeStatus: StripeConnectStatus = "not_started";
-  let stripeStatusUnavailable = false;
-  try {
-    const mapping = await loadSellerStripeMapping(user.id);
-    stripeStatus = mapping?.connect_status ?? "not_started";
-  } catch (error) {
-    console.error("Unable to load seller Stripe Connect status", error);
-    stripeStatusUnavailable = true;
-  }
   return <section className={styles.shell}>
     <p className="eyebrow">Your shop starts here · Step {step} of 6</p>
     <progress className={styles.progress} value={step - 1} max={6} aria-label={`${step - 1} of 6 steps complete`} />
@@ -52,7 +44,7 @@ export default async function OnboardingPage() {
     {step === 2 && <><h1>Shop profile and delivery details</h1><p>A few details to help customers get to know you. We’ve reused your approved application details where available.</p><StorefrontForm action={saveStorefront} userId={user.id} storefront={reusedShop} onboarding /></>}
     {step === 3 && <><ClearDraft draftKey={`hh-shop-draft-${user.id}`} /><p role="status">Shop saved</p><h1>Seller details</h1><p>Submit your seller details for HolyHub verification. You can continue preparing while review is pending.</p><Link className="button button-primary" href="/lister/legal-details?onboarding=1">Review seller details →</Link> <Link href="/lister/returns-address">Choose your returns address</Link></>}
     {step === 4 && <><h1>Lister Terms</h1><p>{activation.terms.state === "waiting" ? "Final Lister Terms are under legal review. This step is waiting on HolyHub; you can continue preparing your shop and products." : activation.terms.state === "complete" ? "You have accepted the current version." : activation.terms.state === "error" ? "Terms status could not be loaded. Refresh before checking again." : "A current version is available for you to read and accept."}</p><Link className="button button-quiet" href="/lister/terms?onboarding=1">Check Lister Terms status →</Link></>}
-    {step === 5 && <><h1>Set up payments with Stripe</h1><p>You can set up Stripe later. Continue to prepare private drafts without a payment account.</p><p><strong>Status:</strong> {stripeStatusUnavailable ? "Temporarily unavailable. Refresh to try again." : stripeConnectStatusLabel(stripeStatus)}</p><Link className="button button-primary" href="/lister/stripe-connect?onboarding=1">View payment setup options →</Link></>}
+    {step === 5 && <><h1>Payments are paused</h1><p>You can continue preparing private drafts. Your existing payment setup will be kept.</p></>}
     {step === 6 && <><h1>Prepare your products</h1><p>Have these handy. We’ll guide you through the rest.</p><p><Link href="/lister/products/bulk">Adding lots of products? Bulk upload with CSV →</Link></p><ul className={styles.list}>{['Product photos','Product name + description','Price','Sizes/variants if applicable','Stock quantity','Delivery information'].map((item,i)=><li key={item} style={{animationDelay:`${i*60}ms`}}><span className={styles.check} aria-hidden="true">{i+1}</span>{item}</li>)}</ul></>}
     <div className={styles.actions}>
     {step > 2 && <form action={advanceOnboarding}><button className="button button-quiet" name="step" value={step-1}>Back</button></form>}

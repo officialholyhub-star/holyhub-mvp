@@ -126,6 +126,8 @@ export async function saveStorefront(_previousState: StorefrontFormState, formDa
   revalidatePath(`/lister/storefront/${user.id}`);
   revalidatePath("/account");
   if (formData.get("onboarding") === "1") {
+    const progress = await supabase.from("lister_progress").upsert({ user_id: user.id, step: 3 });
+    if (progress.error) redirect("/lister?error=Shop%20saved.%20Could%20not%20save%20setup%20position.");
     (await cookies()).set(onboardingCookie(user.id), "3:later", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 31536000 });
     redirect("/lister/onboarding");
   }
@@ -179,8 +181,25 @@ function submittedImages(formData: FormData) {
 
 export async function createProduct(formData: FormData) {
   const { supabase, user } = await requireRole("lister");
-  const newProductPath = formData.get("onboarding") === "1" ? "/lister/products/new?onboarding=1" : "/lister/products/new";
+  const workingId = clean(formData.get("working_id"));
+  const revision = Number(formData.get("working_version"));
+  const newProductPath = workingId ? `/lister/products/new?draft=${encodeURIComponent(workingId)}` : formData.get("onboarding") === "1" ? "/lister/products/new?onboarding=1" : "/lister/products/new";
   const images = submittedImages(formData);
+  if (formData.get("publication_action") === "incomplete") {
+    if (!validProductImages(images, user.id) || images.some(url => !url.startsWith("/api/private-images/product-images-private/"))) {
+      redirect(messageUrl(newProductPath, "error", "Check your private uploads and try again."));
+    }
+    const keys = ["draft_step", "name", "description", "category_type", "price", "stock_quantity", "size_guide_url", ...APPAREL_SIZES.map(size => `variant_${size}`)];
+    const fields = Object.fromEntries(keys.map(key => [key, clean(formData.get(key))]));
+    const drafts = supabase.from("product_working_drafts");
+    const write = workingId
+      ? drafts.update({ fields, images }).eq("user_id", user.id).eq("id", workingId).eq("revision", revision)
+      : drafts.insert({ user_id: user.id, fields, images });
+    const result = await write.select("id").single();
+    if (result.error || !result.data) redirect(messageUrl(newProductPath, "error", "Draft could not be saved. Check for changes on another device."));
+    revalidatePath("/lister/products");
+    redirect(`/lister/products?message=Incomplete%20draft%20saved.&saved=${encodeURIComponent(workingId || "new")}`);
+  }
   if (PRIVATE_PILOT && formData.get("publication_action") === "publish") redirect("/lister/products?error=Private%20drafts%20only");
   if (formData.get("publication_action") === "publish" && !images.length) {
     redirect(messageUrl(newProductPath, "error", "Add at least one product image before submitting this product for review."));
@@ -191,8 +210,8 @@ export async function createProduct(formData: FormData) {
   const values = productValues(formData, user.id);
   const variants = variantValues(formData, values?.category_type ?? "", values?.is_published ?? false);
   if (!values || !variants || !validProductImages(images, user.id)) redirect(messageUrl(newProductPath, "error", "Complete the product fields, images and size stock with valid values."));
-  const { error } = await supabase.rpc("save_product_with_images", {
-    p_product_id: null, p_values: values, p_images: images,
+  const { error } = await supabase.rpc(workingId ? "finish_working_draft" : "save_product_with_images", {
+    ...(workingId ? { p_id: workingId, p_revision: revision } : { p_product_id: null }), p_values: values, p_images: images,
     p_sizes: variants.sizes, p_stock_quantities: variants.stockQuantities,
   });
   if (error) redirect(messageUrl(newProductPath, "error", "We couldn't save your product. Your previous images have not been removed."));
@@ -201,7 +220,7 @@ export async function createProduct(formData: FormData) {
   revalidatePath("/");
   revalidatePath(`/lister/storefront/${user.id}`);
   if (formData.get("onboarding") === "1" && values.is_published) redirect("/lister/onboarding/success?saved=new");
-  redirect("/lister/products?message=Product%20created.&saved=new");
+  redirect(`/lister/products?message=Product%20created.&saved=${encodeURIComponent(workingId || "new")}`);
 }
 
 export async function updateProduct(formData: FormData) {

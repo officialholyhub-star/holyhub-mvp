@@ -177,3 +177,24 @@ test('a refused or uncertain claim prevents the entire Storage removal',async()=
     assert.equal(await discardPilotUploads(client,'product-images-private',['first','second']),false);
   }
 });
+
+test('incomplete saves use the session owner and only editable fields and private photos',async()=>{
+  let saved;
+  const supabase={from(table){
+    assert.equal(table,'product_working_drafts');
+    return {insert(row){saved=row;return {select:()=>({single:async()=>({data:{id:'draft'}})})};}};
+  }};
+  const {createProduct}=loadTypescript('app/lister/actions.ts',{
+    ...common,'@/lib/auth/require-user':{requireRole:async()=>({user:{id:ids[0]},supabase})},
+  });
+  const partial={publication_action:'incomplete',name:'Book',user_id:ids[1],gallery_present:'1',draft_step:'2',accept_terms:'yes'};
+  for(const url of ['https://example.invalid/file.jpg','/api/private-images/product-images-private/'+ids[1]+'/photo.png']){
+    await assert.rejects(createProduct(form({...partial,image_urls:url})),/private uploads/);
+  }
+  assert.equal(saved,undefined);
+  await assert.rejects(createProduct(form(partial)),/Incomplete draft saved/);
+  assert.equal(saved.user_id,ids[0]);
+  assert.equal(saved.fields.draft_step,'2');
+  assert.equal(saved.fields.price,'');
+  assert.equal(saved.fields.accept_terms,undefined);
+});

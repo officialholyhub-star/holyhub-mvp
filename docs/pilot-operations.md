@@ -1,3 +1,5 @@
+> Historical staging evidence only. The [main-site pilot runbook](main-site-pilot.md) supersedes this target, sequence and deployment plan. Do not reuse staging approvals, ledger counts or credentials.
+
 # Invitation-only Netlify staging
 
 Draft only. Keep the original Netlify project untouched. Builds stay stopped,

@@ -144,6 +144,8 @@ export async function saveStorefront(
   revalidatePath(`/lister/storefront/${user.id}`);
   revalidatePath("/account");
   if (formData.get("onboarding") === "1") {
+    const progress = await supabase.from("lister_progress").upsert({ user_id: user.id, step: 3 });
+    if (progress.error) redirect("/lister?error=Shop%20saved.%20Could%20not%20save%20setup%20position.");
     (await cookies()).set(onboardingCookie(user.id), "3:later", {
       httpOnly: true,
       sameSite: "lax",

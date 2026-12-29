@@ -73,6 +73,8 @@ test('registration, recovery, resend and live or test Stripe keys cannot enable 
 test('Netlify build guard refuses inherited secrets, wrong project and preview builds', async () => {
   const {checkPilot} = await import('../scripts/check-pilot.mjs');
   const env = {
+    PILOT_ORIGIN:'https://fixture.netlify.app', PILOT_BRANCH:'staging/private-listers-9441',
+    PILOT_PROJECT_REF:'ueqwzpuiuidihzhtbmvo', NEXT_PUBLIC_PILOT_PROJECT_REF:'ueqwzpuiuidihzhtbmvo',
     SITE_ID:'fixture', PILOT_SITE_ID:'fixture', CONTEXT:'production', BRANCH:'staging/private-listers-9441',
     URL:'https://fixture.netlify.app', NEXT_PUBLIC_SITE_URL:'https://fixture.netlify.app',
     NEXT_PUBLIC_SUPABASE_URL:'https://ueqwzpuiuidihzhtbmvo.supabase.co',
@@ -106,4 +108,20 @@ test('standalone password login requires same origin and live membership before 
   assert.equal(denied,1);
   client.rpc=session(true).rpc;
   assert.equal((await login(origin)).headers.get('location'),origin+'/account');
+});
+
+test('public admission build keeps trading endpoints locked and normal server sessions available',async()=>{
+  const deps={
+    '@/lib/private-pilot':{INVITATION_ONLY:false,PRIVATE_PILOT:true},
+    '@/lib/pilot-access':{...access,stagingConfig:()=>({})},
+    '@supabase/ssr':{createServerClient:()=>session(false,null)},
+    'next/headers':{cookies:async()=>({})},
+  };
+  const {proxy}=loadTypescript('proxy.ts',deps);
+  for(const path of ['/checkout','/api/stripe/webhook','/lister/stripe-connect','/pilot-login']){
+    assert.equal((await proxy(new NextRequest('https://example.com'+path))).status,404);
+  }
+  assert.equal((await proxy(new NextRequest('https://example.com/auth/signup'))).status,200);
+  const {createClient}=loadTypescript('lib/supabase/server.ts',deps);
+  assert.ok(await createClient());
 });

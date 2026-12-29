@@ -13,9 +13,10 @@ export const dynamic = "force-dynamic";
 export default async function ListerProductsPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string; saved?: string }> }) {
   const params = await searchParams;
   const { supabase, user } = await requireRole("lister");
-  const [{ data: products, error: productsError }, { count: productCount, error: countError }] = await Promise.all([
+  const [drafts, { data: products, error: productsError }, { count: productCount, error: countError }] = await Promise.all([
+    supabase.from("product_working_drafts").select("id, fields").eq("user_id", user.id),
     supabase.from("products").select("id, name, category_type, price, stock_quantity, is_published, review_status, review_reason, created_at").eq("lister_user_id", user.id).order("created_at", { ascending: false }),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("lister_user_id", user.id).in("review_status", ["pending", "approved", "rejected"]),
+    supabase.from("listing_usage").select("product_id", { count: "exact", head: true }).eq("user_id", user.id),
   ]);
 
   return (
@@ -32,6 +33,8 @@ export default async function ListerProductsPage({ searchParams }: { searchParam
         </div>
       </div>
       {params.error && <p className="notice notice-error">{params.error}</p>}
+      {drafts.error ? <p role="alert">Unable to load unfinished drafts.</p> : drafts.data?.map(draft =>
+        <p key={draft.id}><Link href={`/lister/products/new?draft=${draft.id}`}>Resume unfinished draft · {String(draft.fields.name || "Untitled")}</Link></p>)}
       {params.saved && <ClearDraft draftKey={`hh-product-draft-${user.id}-${params.saved}`} />}
       {params.message && <p className="notice notice-success">{params.message}</p>}
       {countError || productCount == null ? <p role="alert">Listing count unavailable. Refresh to try again.</p> : <p className="notice notice-info">{(productCount ?? 0) < 10 ? `${productCount ?? 0} of your 10 free listings used · ${10 - (productCount ?? 0)} remaining.` : productCount === 10 ? "Your 10 free listings are used." : `Your first 10 listings are free; ${(productCount ?? 0) - 10} ${(productCount ?? 0) - 10 === 1 ? "listing is" : "listings are"} beyond your free allowance.`} Private drafts are free. Billing is disabled.</p>}

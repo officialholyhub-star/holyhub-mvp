@@ -1,3 +1,4 @@
+import { INVITATION_ONLY } from "@/lib/private-pilot";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -27,7 +28,7 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  if (await invited(supabase)) return response;
+  if (!INVITATION_ONLY || await invited(supabase)) return response;
   if (request.method === "GET" && !request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.redirect(new URL("/pilot-login", request.url));
   }

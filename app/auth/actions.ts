@@ -1,6 +1,6 @@
 "use server";
 
-import { PRIVATE_PILOT } from "@/lib/private-pilot";
+import { INVITATION_ONLY } from "@/lib/private-pilot";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
@@ -39,7 +39,7 @@ async function getSiteUrl() {
 }
 
 export async function login(formData: FormData) {
-  if (PRIVATE_PILOT) redirect("/account");
+  if (INVITATION_ONLY) redirect("/account");
   const requestedNext = safeInternalPath(clean(formData.get("next")), "/account");
   const next = requestedNext.startsWith("/auth/") ? "/account" : requestedNext;
   const loginError = (message: string) => `${messageUrl("/auth/login", "error", message)}&next=${encodeURIComponent(next)}`;
@@ -60,7 +60,7 @@ export async function login(formData: FormData) {
 }
 
 export async function signup(formData: FormData): Promise<{ error?: string; next?: string; userId?: string }> {
-  if (PRIVATE_PILOT) return { error: "Registration is disabled." };
+  if (INVITATION_ONLY) return { error: "Registration is disabled." };
   const fullName = clean(formData.get("full_name"));
   const email = clean(formData.get("email")).toLowerCase();
   const password = raw(formData.get("password"));
@@ -101,7 +101,7 @@ export async function signup(formData: FormData): Promise<{ error?: string; next
 }
 
 export async function resendSignupConfirmation(formData: FormData) {
-  if (PRIVATE_PILOT) redirect("/account");
+  if (INVITATION_ONLY) redirect("/account");
   const email = clean(formData.get("email")).toLowerCase();
   if (!isValidEmail(email)) {
     redirect(messageUrl("/auth/check-email", "error", "Enter a valid email address."));
@@ -120,7 +120,7 @@ export async function resendSignupConfirmation(formData: FormData) {
 }
 
 export async function requestPasswordReset(formData: FormData) {
-  if (PRIVATE_PILOT) redirect("/account");
+  if (INVITATION_ONLY) redirect("/account");
   const email = clean(formData.get("email")).toLowerCase();
   if (!isValidEmail(email)) redirect(messageUrl("/auth/forgot-password", "error", "Enter a valid email address."));
 
@@ -136,7 +136,7 @@ export async function requestPasswordReset(formData: FormData) {
 }
 
 export async function updatePassword(formData: FormData) {
-  if (PRIVATE_PILOT) redirect("/account");
+  if (INVITATION_ONLY) redirect("/account");
   const supabase = await createClient();
   const cookieStore = await cookies();
   const { data: { user } } = await supabase.auth.getUser();

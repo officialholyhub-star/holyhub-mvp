@@ -1,3 +1,4 @@
+import { INVITATION_ONLY } from "@/lib/private-pilot";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -6,7 +7,7 @@ import { invited, stagingConfig } from "@/lib/pilot-access";
 
 export async function createClient() {
   const client = await loginClient();
-  if (!await invited(client)) notFound();
+  if (INVITATION_ONLY && !await invited(client)) notFound();
   return client;
 }
 

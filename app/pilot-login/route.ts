@@ -10,7 +10,7 @@ const headers = {
 
 function form(failed = false) {
   return new NextResponse(`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>HolyHub private staging</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>HolyHub private pilot</title>
 <main><h1>HolyHub</h1><h2>Invited lister sign-in</h2>
 ${failed ? '<p role="alert">Access unavailable. Check your details or contact your host.</p>' : ""}
 <form method="post" action="/pilot-login">

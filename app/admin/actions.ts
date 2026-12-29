@@ -12,7 +12,7 @@ function clean(value: FormDataEntryValue | null) {
 }
 
 export async function reviewProductListing(formData: FormData) {
-  await requireRole("admin");
+  const session = await requireRole("admin");
   const productId = clean(formData.get("product_id"));
   const decision = clean(formData.get("decision"));
   if (PRIVATE_PILOT && decision === "approve") redirect("/admin/products?error=Private%20drafts%20only");
@@ -24,7 +24,7 @@ export async function reviewProductListing(formData: FormData) {
   if (!productId || !["approve", "reject"].includes(decision)) redirect("/admin/products?error=That listing review could not be completed.");
   if (decision === "reject" && !reviewReason) redirect("/admin/products?error=Select a rejection reason or add a custom note.");
 
-  const admin = createAdminClient();
+  const admin = PRIVATE_PILOT ? session.supabase : createAdminClient();
   const reviewedAt = new Date().toISOString();
   const { data: updated, error } = await admin.from("products").update({
     review_status: decision === "approve" ? "approved" : "rejected",

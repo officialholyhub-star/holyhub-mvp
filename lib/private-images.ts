@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 // Stable image references. Actual access is checked by Supabase Storage RLS per request.
 export const PRIVATE_PRODUCT_BUCKET = "product-images-private" as const;
 export const PRIVATE_LOGO_BUCKET = "lister-logos-private" as const;
@@ -14,4 +15,16 @@ export function parsePrivateImageReference(value: string) {
   if (!match || match[3] === "." || match[3] === "..") return null;
   const [, bucket, ownerId, filename] = match;
   return { bucket: bucket as PrivateImageBucket, ownerId, filename, path: ownerId + "/" + filename };
+}
+
+// The server permanently reserves discarded paths before any Storage delete.
+// A denied, partial or uncertain claim must leave all bytes in place.
+export async function discardPilotUploads(client: SupabaseClient, bucket: PrivateImageBucket, paths: string[]) {
+  if (!paths.length) return true;
+  for (const path of paths) {
+    const { data, error } = await client.rpc("claim_pilot_cleanup", { p_bucket: bucket, p_path: path });
+    if (error || data !== true) return false;
+  }
+  const result = await client.storage.from(bucket).remove(paths);
+  return !result.error;
 }

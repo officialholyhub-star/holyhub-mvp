@@ -23,6 +23,7 @@ function load(file, dependencies) {
   vm.runInNewContext(source, { exports, crypto: webcrypto, URL, console, process: { env: { NEXT_PUBLIC_SUPABASE_URL: origin } }, require: name => {
     if (name in dependencies) return dependencies[name];
     if (name === '@/lib/private-images') return loadTypescript('lib/private-images.ts');
+    if (name === '@/lib/private-pilot') return loadTypescript('lib/private-pilot.ts');
     if (name === '@/lib/help-copy') return helpCopy;
     if (name === '@/components/draft-form') return { DraftForm: 'form', ClearDraft: () => null };
     if (name.endsWith('.module.css')) return { default: {} };
@@ -100,7 +101,7 @@ test('five-image gallery supports thumbnail selection, previous/next, keyboard a
 test('uploader accepts five images, rejects a sixth, reorders, replaces safely and removes only temporary owned files', async () => {
   const uploaded = []; const removed = [];
   const storage = { async upload(path, file) { uploaded.push({ path, file }); return { error: null }; }, getPublicUrl(path) { return { data: { publicUrl: `${origin}/storage/v1/object/public/product-images/${path}` } }; }, async remove(paths) { removed.push(...paths); return { error: null }; } };
-  const render = component('components/product-image-uploader.tsx', 'ProductImageUploader', { userId: owner, initialImageUrl: null, onUploadingChange() {} }, { '@/lib/supabase/client': { createClient: () => ({ storage: { from: () => storage } }) } });
+  const render = component('components/product-image-uploader.tsx', 'ProductImageUploader', { userId: owner, initialImageUrl: null, onUploadingChange() {} }, { '@/lib/supabase/client': { createClient: () => ({ rpc: async (name, args) => ({ data: name === "claim_pilot_cleanup" && uploaded.some(u => u.path === args.p_path) }), storage: { from: () => storage } }) } });
   const input = tree => walk(tree, node => node.type === 'input' && node.props.type === 'file')[0];
   let tree = render(); input(tree).props.onChange({ currentTarget: { files: Array.from({ length: 5 }, (_, i) => new File(['data'], `${i}.jpg`, { type: 'image/jpeg' })), value: 'file' } }); await flush(); tree = render();
   assert.equal(uploaded.length, 5); assert.equal(walk(tree, node => node.type === 'input' && node.props.name === 'image_urls').length, 5);
@@ -112,7 +113,7 @@ test('uploader accepts five images, rejects a sixth, reorders, replaces safely a
   assert.equal(removed.length, 1); assert.ok(removed[0].startsWith(`${owner}/`));
   assert.equal(walk(tree, node => node.type === 'input' && node.props.name === 'image_urls').length, 4);
   // Replacing a persisted legacy image must not delete it before or after upload.
-  const legacy = component('components/product-image-uploader.tsx', 'ProductImageUploader', { userId: owner, initialImageUrl: url(99), onUploadingChange() {} }, { '@/lib/supabase/client': { createClient: () => ({ storage: { from: () => storage } }) } });
+  const legacy = component('components/product-image-uploader.tsx', 'ProductImageUploader', { userId: owner, initialImageUrl: url(99), onUploadingChange() {} }, { '@/lib/supabase/client': { createClient: () => ({ rpc: async (name, args) => ({ data: name === "claim_pilot_cleanup" && uploaded.some(u => u.path === args.p_path) }), storage: { from: () => storage } }) } });
   tree = legacy(); input(tree).props.ref.current = { click() {} };
   walk(tree, node => node.type === 'button' && node.props.children === 'Replace')[0].props.onClick();
   input(tree).props.onChange({ currentTarget: { files: [new File(['data'], 'new.avif', { type: 'image/avif' })], value: 'file' } }); await flush();

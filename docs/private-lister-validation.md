@@ -80,29 +80,38 @@ point at this boundary. Reconfirm isolation and the restricted media manifest.
 Reserve version **20261229000100** for [private_lister_staging](private-lister-staging.sql).
 The reviewed SQL file is outside the auto-applied migration directory.
 
-SHA-256 cfaa58633b8594add01729ab5ff7ed3f3ec63124c0608a572d0fd94dd4a0ae79
+SHA-256 e64bb04eacdfd001fb77059150c48168263138738b47edf468b06987db2599e5
 
-Check for a version or object collision again before approval. Require isolated
+Require every [phase B preflight](private-lister-preflight.sql) result to be true before approval. Require isolated
 rehearsal on the 50-entry model. Use the same lock timeout. In a single postgres
 session run the file through its last policy, withholding the final COMMIT.
-Verify the owner-only policy, effective grants, trigger and three Storage
+Verify the owner-only policy, effective grants, triggers and five Storage
 policies, unchanged legacy manifest and no payment changes. Rehearse ROLLBACK
-and confirm the new table, trigger, function and policies all disappear.
+and confirm all new objects disappear and the original review trigger returns.
 Any failure before commit requires ROLLBACK. With separate approval, commit
 only after these checks, record this one version and checksum, verify 51
 entries and reload the API schema cache. On interruption reconcile schema and
 ledger before retrying. Post-commit recovery requires the verified phase A
 snapshot plus the closure and object reconciliation in the base plan.
 
-### Review findings to resolve before B
+### Phase B safeguards and remaining hosted checks
 
-- The foreign key depends on the existing legal profile. The active-account
-  function arrives in phase A. Owner, adult and lister checks cover both read
-  and write. Test direct REST upserts and denials with real staging sessions.
-  Privileged roles bypass RLS. Confirm default grants and restrict service access.
-- Closing an account blocks owner access but does not delete the legal profile
-  or separate returns address. Agree retention before collecting real data.
-- The trigger applies to every product insert and update, including admin and privileged
-  updates to non-drafts. The Storage policies also deny temporary private
-  upload cleanup. Confirm these restrictions and orphan handling for staging.
-  They do not hide existing public objects or block privileged storage clients.
+- Returns data is owner-only. The service role has no grants on this table.
+  A reviewed closure erases the destination in the same transaction. A request
+  or suspension alone does not. Restore procedures must replay confirmed
+  closures before reopening access. Legal profiles remain separately governed.
+- Use a signed-in TOTP AAL2 admin to request changes on another seller's
+  pending listing. Only title and description corrections on unpublished
+  drafts or rejected items are allowed through the admin edit exception.
+  Verify denial of approval, price changes and anonymous or cross-owner reads.
+- Browser and CSV cleanup require an owner claim before Storage removal.
+  First save permanently protects the path, including later replacements.
+  A discarded path cannot be attached or reused. A failed or ambiguous removal
+  may leave an orphan. Review privately without automated deletion.
+  Keep the service key away from Storage clients. Database owners and privileged
+  Storage services remain trusted operators outside browser RLS.
+- Local evidence from `bash tests/privacy/pilot.sh` covers the phase B proposal
+  and transaction rollback on a synthetic network-isolated PostgreSQL 17 model.
+  Real PostgREST, Storage API, MFA, writer isolation, independently held media
+  and encrypted database restore evidence are still required. Local key separation
+  within one machine does not establish independent custody.

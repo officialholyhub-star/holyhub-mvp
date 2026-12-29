@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { privateImageReference, PRIVATE_PRODUCT_BUCKET } from "@/lib/private-images";
+import { discardPilotUploads, privateImageReference, PRIVATE_PRODUCT_BUCKET } from "@/lib/private-images";
 import { MAX_PRODUCT_IMAGES, moveProductImage, orderedProductImages, ownedProductImagePath, type ProductImage } from "@/lib/product-images";
 import styles from "./product-image-uploader.module.css";
 
@@ -29,8 +29,7 @@ export function ProductImageUploader({ userId, initialImageUrl, initialImages, o
     const path = ownedProductImagePath(url, userId);
     if (!path) return;
     try {
-      const { error } = await createClient().storage.from(BUCKET).remove([path]);
-      if (!error) temporary.current.delete(url);
+      if (await discardPilotUploads(createClient(), BUCKET, [path])) temporary.current.delete(url);
     } catch { /* Keep the upload if cleanup could not be confirmed. */ }
   }
 
@@ -47,7 +46,7 @@ export function ProductImageUploader({ userId, initialImageUrl, initialImages, o
     const next = [...images];
     try {
       for (const file of files) {
-        const client = createClient(); const path = `${userId}/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
+        const client = createClient(); const path = `${userId}/tmp-${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
         const { error: uploadError } = await client.storage.from(BUCKET).upload(path, file, { cacheControl: "0", contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
         const url = privateImageReference(BUCKET, userId, path.slice(userId.length + 1));

@@ -29,6 +29,7 @@ function fixture({ count = 1, failDownload = 0, failUpload = 0, failDb = false, 
       assert.equal(table, 'products'); const q = { select() { return q; }, eq() { return q; }, async maybeSingle() { return { data: products.get('stable-id') ?? null, error: null }; } }; return q;
     },
     async rpc(name, args) {
+      if (name === 'claim_pilot_cleanup') return {data: files.has(args.p_path)};
       calls++; assert.equal(name, 'import_product_csv_row'); assert.equal(args.p_id, 'stable-id');
       if (uncertain) throw new Error('connection lost');
       if (failDb) return { error: { code: '23514', message: 'raw database details' }, data: null };

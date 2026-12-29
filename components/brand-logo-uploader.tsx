@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { privateImageReference, PRIVATE_LOGO_BUCKET } from "@/lib/private-images";
+import { discardPilotUploads, privateImageReference, PRIVATE_LOGO_BUCKET } from "@/lib/private-images";
 import styles from "./brand-logo-uploader.module.css";
 
 const BUCKET = PRIVATE_LOGO_BUCKET;
@@ -17,10 +17,9 @@ const IMAGE_TYPES: Record<string, string> = {
 
 async function removeTemporaryLogo(path: string) {
   try {
-    const { error } = await createClient().storage.from(BUCKET).remove([path]);
-    if (error) console.error("Temporary storefront logo cleanup failed", error);
-  } catch (error) {
-    console.error("Temporary storefront logo cleanup failed", error);
+    await discardPilotUploads(createClient(), BUCKET, [path]);
+  } catch {
+    // Keep the upload if cleanup could not be confirmed.
   }
 }
 
@@ -54,7 +53,7 @@ export function BrandLogoUploader({ userId, initialLogoUrl, onUploadingChange }:
 
     try {
       const supabase = createClient();
-      const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+      const path = `${userId}/tmp-${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, {
         cacheControl: "0",
         contentType: file.type,

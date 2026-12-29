@@ -147,3 +147,33 @@ test('pilot rejects admin product approval before privileged access',async()=>{
   });
   await assert.rejects(reviewProductListing(form({decision:'approve'})),/Private drafts only/);
 });
+
+test('pilot request for changes uses the session and retains optimistic version checks',async()=>{
+  const filters = {};
+  const builder = {
+    update(values) { assert.equal(values.review_status,'rejected'); assert.equal(values.is_published,false); return this; },
+    eq(key,value) { filters[key]=value; return this; },
+    select() { return this; },
+    maybeSingle() { return {data:{id:'fixture'}}; },
+  };
+  const {reviewProductListing} = loadTypescript('app/admin/actions.ts',{...common,
+    '@/lib/auth/require-user':{requireRole:async role=>{
+      assert.equal(role,'admin');
+      return {supabase:{from:table=>{assert.equal(table,'products');return builder;}}};
+    }},
+    '@/lib/supabase/admin':{createAdminClient:()=>assert.fail('privileged access')},
+  });
+  await assert.rejects(reviewProductListing(form({decision:'reject',product_id:'fixture',product_version:'v1',review_note:'Please clarify'})),/returned for changes/);
+  assert.deepEqual(filters,{id:'fixture',review_status:'pending',updated_at:'v1'});
+});
+
+test('a refused or uncertain claim prevents the entire Storage removal',async()=>{
+  const {discardPilotUploads} = loadTypescript('lib/private-images.ts');
+  for (const refusal of [{data:false},{error:true},{data:null}]) {
+    const client = {
+      rpc:async(name,args)=>args.p_path==='first'?{data:true}:refusal,
+      storage:{from:()=>assert.fail('unexpected deletion')},
+    };
+    assert.equal(await discardPilotUploads(client,'product-images-private',['first','second']),false);
+  }
+});

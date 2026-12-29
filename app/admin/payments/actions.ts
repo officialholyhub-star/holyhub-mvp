@@ -1,4 +1,5 @@
 "use server";
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/require-user";
@@ -8,6 +9,7 @@ import { getStripe } from "@/lib/stripe";
 import { hydratePaymentOrder, runPaymentQueue } from "@/lib/payment-operations";
 const value = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 export async function managePayments(data: FormData) {
+  if (PRIVATE_PILOT) redirect("/account");
   const { user } = await requireRole("admin");
   const admin = createAdminClient();
   const action = value(data, "action");

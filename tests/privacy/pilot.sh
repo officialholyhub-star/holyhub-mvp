@@ -23,5 +23,47 @@ $$;
 alter default privileges in schema public grant all on tables to service_role;
 SQL
   sed '/^commit;$/d' docs/private-lister-staging.sql
-  cat tests/privacy/pilot.sql
+  if [[ ${1:-} == invitations ]]; then
+    echo 'create role authenticator; create role supabase_auth_admin;'
+    sed '/^update profiles set account_status=/,$d' tests/privacy/pilot.sql
+    sed '/^begin;$/d; /^commit;$/d' docs/pilot-invitations.sql
+    cat tests/privacy/invitation.sql
+    echo "rollback; select 1 / (to_regclass('private.pilot_invitations') is null)::int;"
+  else
+    cat tests/privacy/pilot.sql
+  fi
 } | docker exec -i "$container" psql -Xq -U postgres -v ON_ERROR_STOP=1
+
+if [[ ${1:-} == recovery ]]; then
+  # Rehearse on the rolled-back synthetic phase A model. Same cluster roles.
+  umask 077
+  export GNUPGHOME
+  GNUPGHOME=$(mktemp -d)
+  cleanup() {
+    docker rm -f "$container" >/dev/null
+    gpgconf --kill gpg-agent
+    find "$GNUPGHOME" -depth -delete
+  }
+  trap cleanup EXIT
+  gpg --batch --passphrase '' --quick-generate-key fixture@example.invalid rsa2048 encr 1d
+  recipient=$(gpg --with-colons --list-keys | awk -F: '/^fpr/{print $10;exit}')
+  db() { docker exec -i "$container" "$@"; }
+  db psql -X -U postgres -v ON_ERROR_STOP=1 -c "insert into auth.users values(gen_random_uuid(),'backup@example.invalid','{\"age_18_plus_confirmed\":true}');"
+  db pg_dump -U postgres -Fc postgres |
+    gpg --no-options --batch --encrypt --recipient "$recipient" --output "$GNUPGHOME/test.gpg"
+  cd "$GNUPGHOME"
+  sha256sum test.gpg > SHA256SUMS
+  sha256sum -c SHA256SUMS
+  db createdb -U postgres recovery
+  gpg --batch --decrypt test.gpg | db pg_restore -U postgres --exit-on-error -d recovery
+  db psql -X -U postgres -d recovery -v ON_ERROR_STOP=1 <<'SQL'
+do $$begin
+ if not exists(select from auth.users u join profiles p on u.id=p.id where email='backup@example.invalid')
+ or not exists(select from pg_policies where schemaname='storage' and policyname='hh_active_session')
+ or not has_function_privilege('authenticated','public.request_account_closure()','execute')
+ or to_regclass('public.lister_returns_addresses') is not null
+ then raise exception 'Recovery mismatch'; end if;
+ raise notice 'PASS encrypted synthetic restore, data, policy, grant and phase boundary';
+end$$;
+SQL
+fi

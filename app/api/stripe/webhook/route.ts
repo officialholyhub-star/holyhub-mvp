@@ -1,3 +1,4 @@
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { getStripeProcessingFee } from "@/lib/stripe-processing-fee";
@@ -53,6 +54,7 @@ function databaseFailureReason(code: string | undefined, message: string | undef
 }
 
 export async function POST(request: Request) {
+  if (PRIVATE_PILOT) return new NextResponse(null, { status: 404 });
   const signature = request.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!webhookSecret) {

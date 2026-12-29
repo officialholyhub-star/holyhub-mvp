@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -28,6 +29,7 @@ async function sellerCountry(supabase: Awaited<ReturnType<typeof requireRole>>["
 }
 
 export async function startStripeConnect() {
+  if (PRIVATE_PILOT) redirect("/account");
   const { supabase, user } = await requireRole("lister");
   const admin = createAdminClient();
   try {
@@ -107,6 +109,7 @@ export async function startStripeConnect() {
 }
 
 export async function refreshStripeConnect() {
+  if (PRIVATE_PILOT) redirect("/account");
   const { supabase, user } = await requireRole("lister");
   const admin = createAdminClient();
   try {
@@ -131,6 +134,7 @@ export async function refreshStripeConnect() {
 }
 
 export async function createStripeAccountLink() {
+  if (PRIVATE_PILOT) redirect("/account");
   const { user } = await requireRole("lister");
   const admin = createAdminClient();
   try {

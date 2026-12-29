@@ -26,11 +26,11 @@ and bucket checks passed on 29 December 2026. They expire when staging changes.
 
 ## Synthetic acceptance checks
 
-Use only a login-protected staging preview with restricted callbacks and no
+Use only the [separate invitation-only site](pilot-operations.md) after phase C with no
 Stripe, mail or worker credentials. Complete the base plan's hosted checks.
 Use distinct browser profiles A and B and a signed-out window.
 
-1. Register two synthetic adults. Apply, acknowledge the terms process and
+1. Use two invited synthetic adult accounts. Apply, acknowledge the terms process and
    approve each with an MFA administrator. Check the welcome screen, prefilled
    questions, saved dispatch choices and independent progress after sign-in.
 2. Choose business reuse for A and a separate address for B. Edit A's business
@@ -52,7 +52,7 @@ Use distinct browser profiles A and B and a signed-out window.
 
 ## Approval record for staging only
 
-No execution authorised. Require two separate decisions. Stop on any failed
+No execution authorised. Require separate decisions for A, B and [C](pilot-operations.md). Stop on any failed
 check. Do not use a blanket migration push.
 
 ### A · PR #13 baseline, 41 to 50 ledger entries

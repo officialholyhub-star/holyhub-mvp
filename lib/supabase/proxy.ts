@@ -1,7 +1,8 @@
+import { INVITATION_ONLY } from "@/lib/private-pilot";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const protectedPrefixes = ["/account", "/lister", "/admin"];
+import { invited } from "@/lib/pilot-access";
 
 export async function updateSession(request: NextRequest) {
   // Always overwrite caller-supplied values. Used only as a safe return path, never authorization.
@@ -27,21 +28,9 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const isSignedIn = Boolean(data?.claims?.sub);
-  const isPublicStorefront = /^\/lister\/storefront\/[^/]+\/?$/.test(request.nextUrl.pathname);
-  const needsAuth = !isPublicStorefront && protectedPrefixes.some((prefix) =>
-    request.nextUrl.pathname === prefix || request.nextUrl.pathname.startsWith(`${prefix}/`)
-  );
-
-  if (needsAuth && !isSignedIn) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    url.search = "";
-    url.searchParams.set("message", "Please log in to continue.");
-    url.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
-    return NextResponse.redirect(url);
+  if (!INVITATION_ONLY || await invited(supabase)) return response;
+  if (request.method === "GET" && !request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.redirect(new URL("/pilot-login", request.url));
   }
-
-  return response;
+  return new NextResponse(null, { status: 403 });
 }

@@ -1,3 +1,4 @@
+import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 import "./globals.css";
 import "./visual-polish.css";
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
   description: "Connect. Discover. Grow.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await createClient();
   return (
     <html lang="en">
       <body>

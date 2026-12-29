@@ -21,6 +21,7 @@ function harness({ready=true,identity=true,authenticated=true,unavailable=false}
   then(resolve,reject){return Promise.resolve({data:table==='products'?[product]:table==='lister_storefronts'?[brand]:table==='seller_legal_profiles'?(identity?[{user_id:sellerId,verification_status:'verified',updated_at:'version-a'}]:[]):inserted?{id:'checkout-a'}:null,error:unavailable?{code:'offline'}:null}).then(resolve,reject);}};return q;}
  const db={from,rpc:async()=>({data:ready,error:null})};
  const dependencies={
+    '@/lib/private-pilot': { PRIVATE_PILOT: false }, // Exercise the underlying non-pilot flow.
   'next/navigation':{redirect:url=>{throw new Error(`redirect:${url}`);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Headers()},
   '@/lib/auth/require-user':{requireUser:async()=>{authCalls++;if(!authenticated)throw new Error('Authentication required');return {supabase:db,user:{id:userId,email:'account@example.test'}};}},
   '@/lib/supabase/admin':{createAdminClient:()=>db},

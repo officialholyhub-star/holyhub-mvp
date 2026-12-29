@@ -1,12 +1,24 @@
+import { INVITATION_ONLY } from "@/lib/private-pilot";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { notFound } from "next/navigation";
+import { invited, stagingConfig } from "@/lib/pilot-access";
+
 export async function createClient() {
+  const client = await loginClient();
+  if (INVITATION_ONLY && !await invited(client)) notFound();
+  return client;
+}
+
+// Only the standalone sign-in handler may start without an invitation check.
+export async function loginClient() {
+  const { url, key } = stagingConfig();
   const cookieStore = await cookies();
 
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    url,
+    key,
     {
       cookies: {
         getAll() {

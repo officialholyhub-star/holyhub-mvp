@@ -1,8 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { stagingConfig } from "@/lib/pilot-access";
 
 export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
+  const { url, key } = stagingConfig();
+  return createBrowserClient(url, key);
 }

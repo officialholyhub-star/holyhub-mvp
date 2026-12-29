@@ -59,6 +59,7 @@ test('privileged checkout and seller writes cannot bypass the shared guard', asy
   for (const [file, action] of [['app/checkout/actions.ts', 'startCheckout'], ['app/lister/apply/actions.ts', 'saveSellerLegalProfile']]) {
     const f = fixture();
     const mod = loadTypescript(file, { ...f.deps, '@/lib/auth/require-user': f.guard,
+    '@/lib/private-pilot': { PRIVATE_PILOT: false }, // Exercise the underlying non-pilot flow.
       '@/lib/supabase/admin': { createAdminClient() { assert.fail('must gate before privileged client'); } },
       '@/lib/stripe': { getStripe() { assert.fail('must gate before payments'); } },
     });

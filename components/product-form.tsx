@@ -1,5 +1,6 @@
 "use client";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -16,6 +17,7 @@ import { editableDraft, readDraft, writeDraft } from "@/lib/form-drafts";
 type ProductFormProps = {
   action: (formData: FormData) => void | Promise<void>;
   userId: string;
+  working?: { id: string; revision: number; fields: Record<string, string>; images: string[] };
   guided?: boolean;
   deliveryCharge?: number | string;
   product?: {
@@ -35,8 +37,12 @@ type ProductFormProps = {
   children?: ReactNode;
 };
 
-export function ProductForm({ action, userId, product, error, children, guided = false, deliveryCharge = 0 }: ProductFormProps) {
-  const [step, setStep] = useState(0);
+export function ProductForm({ working, action, userId, product, error, children, guided = false, deliveryCharge = 0 }: ProductFormProps) {
+  const [step, setStep] = useState(() => {
+    const saved = Number(working?.fields.draft_step);
+    // Rebuild the review from the live form via the delivery step.
+    return Number.isInteger(saved) && saved >= 0 && saved <= 4 ? Math.min(saved, 3) : 0;
+  });
   const [review, setReview] = useState({ name: "", description: "", price: "", category: "", images: [] as string[] });
   const labels = ["Photos", "Details", "Price & stock", "Delivery", "Review"];
   const guidedMode = guided && !product;
@@ -57,7 +63,7 @@ export function ProductForm({ action, userId, product, error, children, guided =
   const [isUploading, setIsUploading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(product?.category_type ?? "");
   const saving = useRef(false);
-  const draftKey = `hh-product-draft-${userId}-${product?.id ?? "new"}`;
+  const draftKey = `hh-product-draft-${userId}-${product?.id ?? working?.id ?? "new"}`;
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [draftImages, setDraftImages] = useState<string[]>([]);
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -65,7 +71,7 @@ export function ProductForm({ action, userId, product, error, children, guided =
     if (!formRef.current) return;
     try {
       const saved = readDraft(draftKey);
-      const draft = saved ? Object.fromEntries(Object.entries(saved).map(([key, values]) => [key, key === "images" ? values : values[0]])) : null;
+      const draft = working && (!error || !saved) ? { ...working.fields, gallery_present: "1", images: working.images } as Record<string, string | string[]> : saved ? Object.fromEntries(Object.entries(saved).map(([key, values]) => [key, key === "images" ? values : values[0]])) : null;
       if (draft) {
         setDraftValues(Object.fromEntries(Object.entries(draft).filter((entry): entry is [string, string] => typeof entry[1] === "string")));
         setSelectedCategory(String(draft.category_type || ""));
@@ -98,7 +104,9 @@ export function ProductForm({ action, userId, product, error, children, guided =
     <div className="card">
       {error && <p className="notice notice-error">{error}</p>}
       {guidedMode && <><p className="eyebrow">Step 5 of 5 · Your first product</p><h1>Let’s create your first listing</h1><p><Link href="/lister/products/bulk">Adding lots of products? Bulk upload with CSV →</Link></p><ol className={setupStyles.steps} aria-label="Product steps">{labels.map((label,index)=><li key={label}><button type="button" aria-current={step===index?"step":undefined} disabled={index>step} onClick={()=>setStep(index)}>{index+1}. {label}</button></li>)}</ol><h2 tabIndex={-1} ref={headingRef}>{labels[step]}</h2></>}
-      <form ref={formRef} className="form" action={action} onInvalidCapture={event => { const section = (event.target as HTMLElement).closest<HTMLElement>("[data-step]"); if (section) setStep(Number(section.dataset.step)); }} onSubmit={event => { if (guidedMode && step < 4) { event.preventDefault(); nextStep(); } else if (formRef.current) { saving.current = true; const data = new FormData(formRef.current); writeDraft(draftKey, { ...editableDraft(data), images: data.getAll("image_urls").map(String) }); } }}>
+      <form ref={formRef} className="form" action={action} onInvalidCapture={event => { const section = (event.target as HTMLElement).closest<HTMLElement>("[data-step]"); if (section) setStep(Number(section.dataset.step)); }} onSubmit={event => { if (guidedMode && step < 4 && (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !== "incomplete") { event.preventDefault(); nextStep(); } else if (formRef.current) { saving.current = true; const data = new FormData(formRef.current); writeDraft(draftKey, { ...editableDraft(data), images: data.getAll("image_urls").map(String) }); } }}>
+        {guidedMode && <input type="hidden" name="draft_step" value={step} />}
+        {working && <><input type="hidden" name="working_id" value={working.id}/><input type="hidden" name="working_version" value={working.revision}/></>}
         <FormRecovery onSettled={restoreDraft} />
         {guidedMode && <input type="hidden" name="onboarding" value="1" />}
         {product && <input type="hidden" name="product_id" value={product.id} />}
@@ -163,14 +171,15 @@ export function ProductForm({ action, userId, product, error, children, guided =
         </div>
         </fieldset>
         {guidedMode && <fieldset className={styles.section} hidden={step !== 3}><legend>Delivery</legend><p className={setupStyles.info}>You’ll package and send orders directly to your customers.</p><p>Dispatch from: United Kingdom · Delivery charge: {Number(deliveryCharge) === 0 ? "Free delivery" : `£${Number(deliveryCharge).toFixed(2)} delivery per order`}</p><a href="/lister/storefront" target="_blank" rel="noreferrer">Change dispatch & delivery charge settings (opens a new tab)</a></fieldset>}
-        <fieldset className={styles.section} hidden={guidedMode && step !== 4}><legend>Review & submit</legend>
-        {guidedMode && <><article className={setupStyles.preview}><div className={setupStyles.reviewImages}>{review.images.map((url, index) => <Image key={url} src={url} alt={`${review.name || "Product"} — photo ${index + 1}`} width={240} height={240} unoptimized />)}</div><h3>{review.name}</h3><p>{review.description}</p><strong>£{Number(review.price).toFixed(2)} · {review.category}</strong></article><p>Check your photos, details and stock using the steps above. HolyHub will review your product before it appears in the marketplace.</p></>}
-        <p className={setupStyles.info}>Publish submits your listing for HolyHub review before it can appear in the marketplace. Archive hides an existing listing without deleting it; it remains available here as a draft.</p>
+        <fieldset className={styles.section} hidden={guidedMode && step !== 4}><legend>Review & save</legend>
+        {guidedMode && <><article className={setupStyles.preview}><div className={setupStyles.reviewImages}>{review.images.map((url, index) => <Image key={url} src={url} alt={`${review.name || "Product"} — photo ${index + 1}`} width={240} height={240} unoptimized />)}</div><h3>{review.name}</h3><p>{review.description}</p><strong>£{Number(review.price).toFixed(2)} · {review.category}</strong></article><p>Check your photos, details and stock using the steps above. Save a private draft to return to later.</p></>}
+        <p className={setupStyles.info}>Publication is disabled during the private pilot. Drafts do not use your first 10 free listings.</p>
         <ProductSaveButton uploading={isUploading} editing={!!product} />
         </fieldset>
         {guidedMode && <div className={setupStyles.actions}>{step > 0 && <button type="button" className="button button-quiet" onClick={()=>setStep(step-1)}>Back</button>}{step < 4 && <button type="button" className="button button-primary" disabled={isUploading} onClick={nextStep}>Continue →</button>}</div>}
+        {!product && <button className="button button-quiet" type="submit" name="publication_action" value="incomplete" formNoValidate disabled={!draftLoaded || isUploading}>Save incomplete draft and finish later</button>}
       </form>
-      {guidedMode && <p className="muted-small">Unsubmitted details are kept in this browser tab when you finish later. Save a draft at Review to keep them in your shop.</p>}
+      {guidedMode && <p className="muted-small">Save an incomplete draft to continue on another device from Products.</p>}
       {children}
     </div>
   );
@@ -180,7 +189,7 @@ function ProductSaveButton({ uploading, editing }: { uploading: boolean; editing
   const { pending } = useFormStatus();
   return <div className="row-actions">
     <button className="button button-quiet" type="submit" name="publication_action" value="draft" disabled={uploading || pending}>Save as draft</button>
-    <button className="button button-primary" type="submit" name="publication_action" value="publish" disabled={uploading || pending}>{pending ? "Saving product…" : uploading ? "Uploading image…" : "Publish"}</button>
+    <button className="button button-primary" type="submit" name="publication_action" value="publish" disabled={PRIVATE_PILOT || uploading || pending}>{pending ? "Saving product…" : uploading ? "Uploading image…" : "Publish"}</button>
     {editing && <button className="button button-secondary" type="submit" name="publication_action" value="archive" formNoValidate disabled={uploading || pending}>Archive</button>}
   </div>;
 }

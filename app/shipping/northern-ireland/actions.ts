@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
@@ -12,6 +13,7 @@ function demandError(message: string): never {
 }
 
 export async function requestNorthernIrelandShipping(data: FormData) {
+  if (PRIVATE_PILOT) redirect("/account");
   const { supabase, user } = await requireUser();
   const area = singleText(data, "postcode_area")?.toUpperCase();
   if (!area || !/^BT(?:[1-9]|[1-8][0-9]|9[0-4])$/.test(area)) demandError("Enter your broad Northern Ireland postcode district, for example BT7. Do not enter a full address.");

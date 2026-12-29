@@ -13,13 +13,14 @@ export const dynamic = "force-dynamic";
 export default async function ListerDashboardPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const params = await searchParams;
   const { supabase, user } = await requireRole("lister");
-  const [summary, shopResult, catalogue, sales, activation, stripeMapping] = await Promise.all([
+  const [summary, shopResult, catalogue, sales, activation, stripeMapping, returns] = await Promise.all([
     getSellerFulfilmentSummary(supabase, user.id),
     supabase.from("lister_storefronts").select("business_name").eq("user_id", user.id).maybeSingle(),
     readAllRows(offset => supabase.from("products").select("id, name, review_status, is_published, review_reason").eq("lister_user_id", user.id).order("id").range(offset, offset + 999)),
     supabase.from("seller_orders").select("id", { count: "exact", head: true }).eq("seller_user_id", user.id),
     loadListerActivation(supabase, user.id),
     loadSellerStripeMapping(user.id).catch(() => null),
+    supabase.from("lister_returns_addresses").select("use_business").eq("user_id", user.id).maybeSingle(),
   ]);
   const stripeStatus: StripeConnectStatus = stripeMapping?.connect_status ?? "not_started";
   const products = catalogue.data ?? [];
@@ -51,7 +52,7 @@ export default async function ListerDashboardPage({ searchParams }: { searchPara
       <div>
         <p className="eyebrow">Payments</p>
         <h2 id="stripe-payment-reminder">Set up payments with Stripe</h2>
-        <p>Complete your secure payment setup so your shop is ready when HolyHub launches.</p>
+        <p>Stripe can wait until after the private pilot.</p>
       </div>
       <div>
         <strong>{stripeConnectStatusLabel(stripeStatus)}</strong>
@@ -60,7 +61,7 @@ export default async function ListerDashboardPage({ searchParams }: { searchPara
         </Link>
       </div>
     </aside>}
-    <ListerSetupChecklist shop={shopResult.data} shopError={Boolean(shopResult.error)} activation={activation} products={products} catalogueError={Boolean(catalogue.error)} stripeStatus={stripeStatus} />
+    <ListerSetupChecklist returnsStatus={returns.error ? "unknown" : returns.data ? "saved" : "missing"} shop={shopResult.data} shopError={Boolean(shopResult.error)} activation={activation} products={products} catalogueError={Boolean(catalogue.error)} stripeStatus={stripeStatus} />
     {!catalogue.error && !shopResult.error && shopResult.data && <ListingStage products={products} publiclyAvailable={activation.ready} />}
     <div className={styles.actions}><Link className="button button-primary" href="/lister/products/new">+ Add product</Link><Link className="button button-quiet" href="/lister/orders">Orders to fulfil</Link><Link className="button button-quiet" href="/lister/storefront"><HolyHubIcon name="settings" className="storefront-settings-icon" />Storefront settings</Link><Link className="button button-quiet" href="/lister/legal-details">Seller legal details</Link><Link className="button button-quiet" href="/lister/terms">Lister Terms</Link></div>
     <div className={styles.grid}>

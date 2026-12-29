@@ -35,5 +35,6 @@ export async function acceptListerTerms(formData: FormData) {
   revalidatePath("/lister");
   revalidatePath("/marketplace");
   revalidatePath("/");
+  if (formData.get("onboarding") === "1") redirect("/lister/onboarding");
   redirect(`/lister/terms?message=${encodeURIComponent(`Lister Terms ${version} accepted.`)}`);
 }

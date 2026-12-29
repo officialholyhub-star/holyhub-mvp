@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CsvRow } from "./product-csv";
 import { downloadProductImage, RemoteImageError } from "./remote-product-image";
 import { ownedProductImagePath } from "./product-images";
-import { privateImageReference, PRIVATE_PRODUCT_BUCKET } from "./private-images";
+import { discardPilotUploads, privateImageReference, PRIVATE_PRODUCT_BUCKET } from "./private-images";
 
 const BUCKET = PRIVATE_PRODUCT_BUCKET;
 type Result = { status: "imported" | "already imported" | "failed"; message?: string };
@@ -25,7 +25,7 @@ export async function importBulkProductRow(supabase: SupabaseClient, userId: str
     // product. Use non-overwriting uploads; another attempt gets different IDs.
     if (!newPaths.length) return;
     for (let attempt = 0; attempt < 3; attempt++) {
-      try { if (!(await storage.remove(newPaths)).error) return; } catch { /* Retry bounded cleanup. */ }
+      try { if (await discardPilotUploads(supabase, BUCKET, newPaths)) return; } catch { /* Retry bounded cleanup. */ }
     }
     console.warn("Bulk image cleanup could not be confirmed.");
   }
@@ -34,14 +34,14 @@ export async function importBulkProductRow(supabase: SupabaseClient, userId: str
   try {
     for (const url of row.imageUrls) {
       const image = await downloadProductImage(url);
-      const path = `${userId}/${randomUUID()}.${image.extension}`;
+      const path = `${userId}/tmp-${randomUUID()}.${image.extension}`;
       const publicUrl = privateImageReference(BUCKET, userId, path.slice(userId.length + 1));
       if (publicUrl.length > 500 || ownedProductImagePath(publicUrl, userId) !== path) throw new Error("Invalid storage path");
-      newPaths.push(path);
       const { error } = await storage.upload(path, image.bytes, {
         contentType: image.contentType, cacheControl: "0", upsert: false,
       });
       if (error) throw new Error("Upload failed");
+      newPaths.push(path);
       images.push(publicUrl);
       imageNumber++;
     }

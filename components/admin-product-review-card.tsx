@@ -1,4 +1,5 @@
 "use client";
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { LISTING_STATUS_LABELS } from "@/lib/help-copy";
 import { DraftForm } from "@/components/draft-form";
 
@@ -134,7 +135,7 @@ export function AdminProductReviewCard({ product, storefrontName, readOnly = fal
               <label className="field"><span>Note for the lister (optional)</span><textarea name="review_note" maxLength={1000} rows={3} placeholder="Add context for the lister (optional)" /></label>
               <button className="button button-secondary" type="submit">Request changes</button>
             </DraftForm>}
-            {!readOnly && <form action={reviewProductListing}>
+            {!readOnly && !PRIVATE_PILOT && <form action={reviewProductListing}>
               <input type="hidden" name="product_id" value={product.id} /><input type="hidden" name="product_version" value={product.updated_at ?? ""} />
               <input type="hidden" name="decision" value="approve" />
               <button className="button button-primary" type="submit">Approve listing</button>

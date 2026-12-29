@@ -18,7 +18,10 @@ test('leaving and resuming stores an account cookie and preserves role checks', 
   const { advanceOnboarding } = loadTypescript('app/lister/onboarding/actions.ts', {
     'next/headers': {cookies: async()=>({set: (...args)=>writes.push(args)})},
     'next/navigation': {redirect: path=>{throw new Error(path);}},
-    '@/lib/auth/require-user': {requireRole: async role=>{assert.equal(role,'lister');return {user:{id:'alice'}};}},
+    '@/lib/auth/require-user': {requireRole: async role=>{assert.equal(role,'lister');return {user:{id:'alice'},supabase:{from(table){
+      assert.equal(table,'lister_progress');
+      return {upsert(row){assert.equal(row.user_id,'alice');assert.equal(row.step,writes.length ? 6 : 4);return {error:null};}};
+    }}};}},
   });
   const form = new FormData(); form.set('step','4'); form.set('later','1');
   await assert.rejects(advanceOnboarding(form), /\/lister$/);
@@ -26,5 +29,7 @@ test('leaving and resuming stores an account cookie and preserves role checks', 
   assert.equal(writes[0][1], '4:later');
   assert.equal(writes[0][2].httpOnly, true);
   form.delete('later'); form.set('step','6');
+  await assert.rejects(advanceOnboarding(form), /\/lister\/onboarding$/);
+  form.set('open_product','1');
   await assert.rejects(advanceOnboarding(form), /\/lister\/products\/new\?onboarding=1/);
 });

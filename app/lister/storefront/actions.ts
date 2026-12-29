@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -135,7 +136,7 @@ export async function saveStorefront(
   }
 
   if (existingStorefront?.logo_url && existingStorefront.logo_url !== logoUrl) {
-    await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
+    if (!PRIVATE_PILOT) await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
   }
 
   revalidatePath("/lister/storefront");
@@ -143,6 +144,8 @@ export async function saveStorefront(
   revalidatePath(`/lister/storefront/${user.id}`);
   revalidatePath("/account");
   if (formData.get("onboarding") === "1") {
+    const progress = await supabase.from("lister_progress").upsert({ user_id: user.id, step: 3 });
+    if (progress.error) redirect("/lister?error=Shop%20saved.%20Could%20not%20save%20setup%20position.");
     (await cookies()).set(onboardingCookie(user.id), "3:later", {
       httpOnly: true,
       sameSite: "lax",

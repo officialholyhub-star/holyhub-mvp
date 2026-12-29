@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/require-user";
@@ -25,6 +26,7 @@ function validUrl(value: string) {
 }
 
 export async function updateSellerFulfilment(formData: FormData) {
+  if (PRIVATE_PILOT) redirect("/account");
   const { supabase, user } = await requireRole("lister");
   const sellerOrderId = clean(formData.get("seller_order_id"));
   const status = clean(formData.get("fulfilment_status"));

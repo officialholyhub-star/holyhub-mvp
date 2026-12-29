@@ -1,5 +1,6 @@
 "use server";
 
+import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/require-user";
@@ -30,6 +31,7 @@ export async function updateProfile(formData: FormData) {
 }
 
 export async function updateEmail(formData: FormData) {
+  if (PRIVATE_PILOT) redirect("/account");
   const email = clean(formData.get("email")).toLowerCase();
   if (!isValidEmail(email)) redirect("/account?error=Enter%20a%20valid%20email.");
 

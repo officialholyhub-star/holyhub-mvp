@@ -49,3 +49,60 @@ Use distinct browser profiles A and B and a signed-out window.
    requesting publication and legacy image changes cannot succeed. Confirm the
    original object manifest is unchanged without deleting any uploads.
 7. Record redacted results. Keep the preview closed pending explicit review.
+
+## Approval record for staging only
+
+No execution authorised. Require two separate decisions. Stop on any failed
+check. Do not use a blanket migration push.
+
+### A · PR #13 baseline, 41 to 50 ledger entries
+
+Use the [pinned checksums](../tests/privacy/pending.sha256) and the exact
+transaction procedure in [privacy staging](privacy-staging.md). Set the lock
+timeout to 5 seconds. In order:
+
+1. 20261019105706_c11_guarded_payments.sql
+2. 20261020112737_a110_c11_rpc_execute_permissions.sql
+3. 20261020195527_a113_holyhub_processing_fee_credits.sql
+4. 20261023144733_a138_processing_fee_responsibility.sql
+5. 20261024073605_c12_delivery_territory.sql
+6. 20261216144515_a242_stripe_connect_status.sql
+7. 20261227000100_bind_lister_terms_acceptance.sql
+8. 20261228000100_privacy_access.sql
+9. 20261228000200_account_closure.sql
+
+Reconcile the nine versions only after successful commit. Before phase B,
+verify all 50 entries and create and restore-test a new encrypted recovery
+point at this boundary. Reconfirm isolation and the restricted media manifest.
+
+### B · Separate pilot proposal, 50 to 51 ledger entries
+
+Reserve version **20261229000100** for [private_lister_staging](private-lister-staging.sql).
+The reviewed SQL file is outside the auto-applied migration directory.
+
+SHA-256 cfaa58633b8594add01729ab5ff7ed3f3ec63124c0608a572d0fd94dd4a0ae79
+
+Check for a version or object collision again before approval. Require isolated
+rehearsal on the 50-entry model. Use the same lock timeout. In a single postgres
+session run the file through its last policy, withholding the final COMMIT.
+Verify the owner-only policy, effective grants, trigger and three Storage
+policies, unchanged legacy manifest and no payment changes. Rehearse ROLLBACK
+and confirm the new table, trigger, function and policies all disappear.
+Any failure before commit requires ROLLBACK. With separate approval, commit
+only after these checks, record this one version and checksum, verify 51
+entries and reload the API schema cache. On interruption reconcile schema and
+ledger before retrying. Post-commit recovery requires the verified phase A
+snapshot plus the closure and object reconciliation in the base plan.
+
+### Review findings to resolve before B
+
+- The foreign key depends on the existing legal profile. The active-account
+  function arrives in phase A. Owner, adult and lister checks cover both read
+  and write. Test direct REST upserts and denials with real staging sessions.
+  Privileged roles bypass RLS. Confirm default grants and restrict service access.
+- Closing an account blocks owner access but does not delete the legal profile
+  or separate returns address. Agree retention before collecting real data.
+- The trigger applies to every product insert and update, including admin and privileged
+  updates to non-drafts. The Storage policies also deny temporary private
+  upload cleanup. Confirm these restrictions and orphan handling for staging.
+  They do not hide existing public objects or block privileged storage clients.

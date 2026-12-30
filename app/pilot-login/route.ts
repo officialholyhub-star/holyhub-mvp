@@ -16,10 +16,26 @@ ${failed ? '<p role="alert">Access unavailable. Check your details or contact yo
 <form method="post" action="/pilot-login">
 <p><label>Email <input required type="email" autocomplete="username" name="email" maxlength="254"></label></p>
 <p><label>Password <input required type="password" autocomplete="current-password" name="password" maxlength="128"></label></p>
-<button>Log in</button></form></main></html>`, { headers, status: failed ? 403 : 200 });
+<button>Log in</button></form>
+<footer><p><a href="/pilot-login?notice=privacy">Privacy Notice</a> · <a href="/pilot-login?notice=cookies">Cookie &amp; Device Storage Notice</a></p></footer>
+</main></html>`, { headers, status: failed ? 403 : 200 });
 }
 
-export function GET() { return form(); }
+export async function GET(request: Request) {
+  const notice = new URL(request.url).searchParams.get("notice");
+  if (notice !== "privacy" && notice !== "cookies") return form();
+  // Render only the existing static notices. The authenticated layout and all
+  // marketplace routes retain their invitation checks.
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const Page = notice === "privacy"
+    ? (await import("../privacy/page")).default
+    : (await import("../cookies/page")).default;
+  const title = notice === "privacy" ? "HolyHub Privacy Notice" : "Cookie &amp; Device Storage Notice";
+  const body = renderToStaticMarkup(Page()).replaceAll('href="/cookies"', 'href="/pilot-login?notice=cookies"');
+  return new NextResponse(`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
+<main><a href="/pilot-login">Back to sign-in</a>${body}</main></html>`, { headers });
+}
 
 export async function POST(request: Request) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL;

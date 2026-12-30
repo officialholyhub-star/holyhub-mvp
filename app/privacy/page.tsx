@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
@@ -124,7 +123,7 @@ export default function PrivacyPage() {
 
         <p>Where required by law, we will ask for consent before using optional cookies or similar technologies.</p>
 
-        <p>More information will be provided through our <Link className="text-link" href="/cookies">Cookie &amp; Device Storage Notice</Link>.</p>
+        <p>More information will be provided through our <a className="text-link" href="/cookies">Cookie &amp; Device Storage Notice</a>.</p>
       </LegalSection>
 
       <LegalSection title="9. Age and privacy">

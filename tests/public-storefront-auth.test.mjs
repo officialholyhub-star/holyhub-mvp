@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NextRequest } from 'next/server.js';
 import { loadTypescript } from './helpers/load-typescript.mjs';
+import { load, render } from './helpers/render-progress.mjs';
 
 const access = loadTypescript('lib/pilot-access.ts');
 function session(allow, id = 'fixture') {
@@ -45,6 +46,31 @@ test('API, image and standalone login boundaries',async () => {
     assert.equal((await visit(path,session(true))).status,404);
   }
   assert.equal((await visit('/pilot-login',session(false))).status,200);
+});
+
+test('pilot sign-in offers both canonical notices without a session or additional private routes', async () => {
+  const privacy = load('app/privacy/page.tsx');
+  const cookies = load('app/cookies/page.tsx');
+  const { GET } = loadTypescript('app/pilot-login/route.ts', {
+    '@/lib/supabase/server': { loginClient: assert.fail },
+    '../privacy/page': privacy, '../cookies/page': cookies,
+  });
+  const read = async suffix => {
+    const response = await GET(new Request('https://example.test/pilot-login' + suffix));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.match(response.headers.get('content-security-policy'), /default-src 'none'/);
+    return response.text();
+  };
+  const login = await read('');
+  assert.match(login, /notice=privacy/);
+  assert.match(login, /notice=cookies/);
+  assert.equal(await read('?notice=admin'), login);
+  assert.ok((await read('?notice=privacy')).includes(render(privacy.default()).replaceAll('href="/cookies"', 'href="/pilot-login?notice=cookies"')));
+  assert.ok((await read('?notice=cookies')).includes(render(cookies.default())));
+  for (const path of ['/privacy','/cookies','/marketplace']) {
+    assert.equal((await visit(path,session(false))).status,307);
+  }
 });
 
 test('server client rejects revoked or unverifiable users independently of proxy', async () => {

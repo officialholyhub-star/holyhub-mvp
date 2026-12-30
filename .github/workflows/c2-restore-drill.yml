@@ -2,11 +2,6 @@ name: C2 Restore Drill
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/c2-restore-drill.yml'
 
 permissions:
   contents: read
@@ -25,9 +20,8 @@ jobs:
       RESTORE_DB_URL: ${{ secrets.RESTORE_DB_URL }}
       BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
       EXPECTED_RESTORE_PROJECT_REF: 'bwonljkwshumhvmerjbz'
-      SOURCE_RUN_ID: '40759458794'
-      SOURCE_ARTIFACT_ID: '12848182991'
       PGCONNECT_TIMEOUT: '5'
+      PGSSLMODE: 'require'
 
     steps:
       - name: Validate secrets and restore target guard
@@ -46,43 +40,66 @@ jobs:
           echo "::add-mask::${RESTORE_DB_URL}"
           echo "::add-mask::${BACKUP_ENCRYPTION_PASSPHRASE}"
 
-          if [[ "$RESTORE_DB_URL" != *"${EXPECTED_RESTORE_PROJECT_REF}"* ]]; then
-            echo 'Refusing restore: RESTORE_DB_URL does not target the approved disposable restore project.' >&2
-            exit 1
-          fi
+          python3 - <<'PY'
+          import os
+          import re
+          from urllib.parse import parse_qsl, unquote, urlsplit
 
-          if [[ "$RESTORE_DB_URL" == *'ueqwzpuiuidihzhtbmvo'* || "$RESTORE_DB_URL" == *'mgzsxzixobyfdlutxtgs'* ]]; then
-            echo 'Refusing restore: RESTORE_DB_URL matches an existing HolyHub non-disposable project.' >&2
-            exit 1
-          fi
+          def is_disposable_target():
+              try:
+                  uri = urlsplit(os.environ["RESTORE_DB_URL"])
+                  target = os.environ["EXPECTED_RESTORE_PROJECT_REF"]
+                  host = uri.hostname or ""
+                  username = unquote(uri.username or "")
+                  direct = host == f"db.{target}.supabase.co" and username == "postgres"
+                  pooler = re.fullmatch(r"aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com", host) and username == f"postgres.{target}"
+                  options = parse_qsl(uri.query, strict_parsing=True, keep_blank_values=True)
+                  tls_only = not options or (
+                      len(options) == 1 and options[0][0] == "sslmode"
+                      and options[0][1] in {"require", "verify-ca", "verify-full"}
+                  )
+                  return (
+                      (direct or pooler) and uri.scheme in {"postgres", "postgresql"}
+                      and uri.port in {None, 5432} and uri.path == "/postgres"
+                      and bool(uri.password) and not uri.fragment and tls_only
+                  )
+              except ValueError:
+                  return False
 
+          if not is_disposable_target():
+              raise SystemExit("Refusing restore: use the direct or session-pooler URI for the approved disposable project with TLS.")
+          PY
           echo 'Restore target guard passed for the approved disposable project.'
 
-      - name: Normalize shared-pooler restore connection
+      - name: Select the latest successful database backup
+        id: source
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          active_url="$RESTORE_DB_URL"
-          active_url="${active_url//\[/}"
-          active_url="${active_url//\]/}"
-
-          if [[ "$active_url" != *"${EXPECTED_RESTORE_PROJECT_REF}"* ]]; then
-            echo 'Refusing restore after URI normalization: target project ref mismatch.' >&2
+          run_id="$(gh api --method GET \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/c2-database-backup.yml/runs" \
+            -f branch=main -f status=success -f per_page=1 \
+            --jq '.workflow_runs[0].id // ""')"
+          if [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
+            echo 'No successful database backup run was found on main.' >&2
             exit 1
           fi
 
-          echo "::add-mask::${active_url}"
-          printf 'ACTIVE_RESTORE_DB_URL=%s\n' "$active_url" >> "$GITHUB_ENV"
-          echo 'Prepared normalized shared-pooler URI for the disposable project.'
+          artifact_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" \
+            | jq -er '[.artifacts[] | select(.expired == false and (.name | test("^holyhub-db-backup-[0-9]{8}T[0-9]{6}Z$")))] | if length == 1 then .[0].id else error("Expected one available encrypted backup on the latest successful run.") end')"
+          printf 'run_id=%s\nartifact_id=%s\n' "$run_id" "$artifact_id" >> "$GITHUB_OUTPUT"
+          printf 'Selected backup run %s and artifact %s.\n' "$run_id" "$artifact_id"
 
       - name: Download encrypted backup artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ env.SOURCE_ARTIFACT_ID }}
+          artifact-ids: ${{ steps.source.outputs.artifact_id }}
           path: restore-artifact
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: officialholyhub-star/holyhub-mvp
-          run-id: ${{ env.SOURCE_RUN_ID }}
+          run-id: ${{ steps.source.outputs.run_id }}
           digest-mismatch: error
 
       - name: Verify encrypted backup checksum
@@ -111,6 +128,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          umask 077
           mkdir -p /tmp/c2-restore/sql
           encrypted="$(find restore-artifact -type f -name '*.gpg' -print -quit)"
 
@@ -139,16 +157,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends postgresql-client
           psql --version
 
-      - name: Preflight disposable restore target with bounded pooler retries
+      - name: Preflight disposable restore target with bounded connection retries
         shell: bash
         run: |
           set -euo pipefail
           connected=0
           for attempt in 1 2 3 4 5 6; do
-            echo "Pooler authentication attempt ${attempt} of 6..."
-            if psql "$ACTIVE_RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc 'select current_database();' > /dev/null; then
+            echo "Restore target authentication attempt ${attempt} of 6..."
+            if psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc 'select current_database();' > /dev/null; then
               connected=1
-              echo 'Pooler authentication succeeded.'
+              echo 'Restore target authentication succeeded.'
               break
             fi
             if [[ "$attempt" -lt 6 ]]; then
@@ -157,13 +175,18 @@ jobs:
           done
 
           if [[ "$connected" != '1' ]]; then
-            echo 'Pooler authentication did not recover after bounded retries; refusing restore.' >&2
+            echo 'Restore target authentication did not recover after bounded retries; refusing restore.' >&2
             exit 1
           fi
 
-          public_tables="$(psql "$ACTIVE_RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc "select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE';")"
-          if [[ "$public_tables" != '0' ]]; then
-            echo "Refusing restore: disposable target public schema is not empty (${public_tables} base tables found)." >&2
+          empty="$(psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc "
+            select not exists (select 1 from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
+              and not exists (select 1 from auth.users)
+              and not exists (select 1 from storage.buckets)
+              and not exists (select 1 from storage.objects);
+          ")"
+          if [[ "$empty" != 't' ]]; then
+            echo 'Refusing restore: the disposable project already contains application, Auth or Storage data.' >&2
             exit 1
           fi
           echo 'Disposable target preflight passed.'
@@ -173,25 +196,31 @@ jobs:
         working-directory: /tmp/c2-restore/sql
         run: |
           set -euo pipefail
-          psql \
+          umask 077
+          if ! psql \
+            -X \
             --single-transaction \
             --variable ON_ERROR_STOP=1 \
             --file roles.sql \
             --file schema.sql \
             --command 'SET session_replication_role = replica' \
             --file data.sql \
-            --dbname "$ACTIVE_RESTORE_DB_URL"
+            --dbname "$RESTORE_DB_URL" > /tmp/c2-restore/psql.log 2>&1; then
+            echo 'The restore transaction failed. Review compatibility and permissions on the disposable project before retrying.' >&2
+            exit 1
+          fi
 
       - name: Verify restored application schema
         shell: bash
         run: |
           set -euo pipefail
-          public_tables="$(psql "$ACTIVE_RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc "select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE';")"
-          if [[ "$public_tables" -eq 0 ]]; then
-            echo 'Restore verification failed: no public application tables were restored.' >&2
-            exit 1
-          fi
-          echo "Restore verification passed: ${public_tables} public application tables present."
+          psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -X -c "
+            select (select count(*) from public.profiles) as profiles,
+              (select count(*) from public.products) as products,
+              (select count(*) from public.product_images) as product_images,
+              (select count(*) from public.lister_storefronts) as storefronts,
+              (select count(*) from storage.objects) as storage_metadata;
+          "
 
       - name: Remove decrypted restore material
         if: always()

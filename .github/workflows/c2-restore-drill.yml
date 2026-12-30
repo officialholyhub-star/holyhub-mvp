@@ -2,6 +2,13 @@ name: C2 Restore Drill
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Rehearsal destination (both discard restored data)
+        type: choice
+        options: [runner, disposable]
+        default: runner
+        required: true
 
 permissions:
   contents: read
@@ -13,18 +20,21 @@ concurrency:
 
 jobs:
   restore:
-    name: Restore encrypted backup into disposable Supabase project
+    name: Verify encrypted backup in isolation
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RESTORE_DB_URL: ${{ secrets.RESTORE_DB_URL }}
-      BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+      TARGET: ${{ inputs.target }}
       EXPECTED_RESTORE_PROJECT_REF: 'bwonljkwshumhvmerjbz'
       PGCONNECT_TIMEOUT: '5'
       PGSSLMODE: 'require'
 
     steps:
       - name: Validate secrets and restore target guard
+        if: inputs.target == 'disposable'
+        env:
+          RESTORE_DB_URL: ${{ secrets.RESTORE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -122,13 +132,18 @@ jobs:
           fi
 
           cd "$(dirname "$encrypted")"
-          sha256sum --check --strict "$(basename "$checksum")"
+          expected="$(cut -d' ' -f1 "$(basename "$checksum")")"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(sha256sum "$(basename "$encrypted")" | cut -d' ' -f1)" == "$expected" ]]
 
       - name: Decrypt backup into ephemeral runner storage
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE"
           mkdir -p /tmp/c2-restore/sql
           encrypted="$(find restore-artifact -type f -name '*.gpg' -print -quit)"
 
@@ -149,79 +164,110 @@ jobs:
           done
           rm -f /tmp/c2-restore/backup.tar.gz
 
-      - name: Install PostgreSQL client
+      - name: Start a clean Supabase database on the disposable runner
+        if: inputs.target == 'runner'
         shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends postgresql-client
-          psql --version
-
-      - name: Preflight disposable restore target with bounded connection retries
-        shell: bash
-        run: |
-          set -euo pipefail
-          connected=0
-          for attempt in 1 2 3 4 5 6; do
-            echo "Restore target authentication attempt ${attempt} of 6..."
-            if psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc 'select current_database();' > /dev/null; then
-              connected=1
-              echo 'Restore target authentication succeeded.'
-              break
-            fi
-            if [[ "$attempt" -lt 6 ]]; then
-              sleep 20
-            fi
-          done
-
-          if [[ "$connected" != '1' ]]; then
-            echo 'Restore target authentication did not recover after bounded retries; refusing restore.' >&2
-            exit 1
-          fi
-
-          empty="$(psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -Atqc "
-            select not exists (select 1 from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE')
-              and not exists (select 1 from auth.users)
-              and not exists (select 1 from storage.buckets)
-              and not exists (select 1 from storage.objects);
-          ")"
-          if [[ "$empty" != 't' ]]; then
-            echo 'Refusing restore: the disposable project already contains application, Auth or Storage data.' >&2
-            exit 1
-          fi
-          echo 'Disposable target preflight passed.'
-
-      - name: Restore logical backup
-        shell: bash
-        working-directory: /tmp/c2-restore/sql
+        env:
+          SUPABASE_CLI_VERSION: '2.122.0'
+          SUPABASE_CLI_DEB_SHA256: '119a0f7123f381846f80cf3c4efe96cffb943db55b747177c411f2ac705a5942'
         run: |
           set -euo pipefail
           umask 077
-          if ! psql \
-            -X \
-            --single-transaction \
-            --variable ON_ERROR_STOP=1 \
-            --file roles.sql \
-            --file schema.sql \
-            --command 'SET session_replication_role = replica' \
-            --file data.sql \
-            --dbname "$RESTORE_DB_URL" > /tmp/c2-restore/psql.log 2>&1; then
-            echo 'The restore transaction failed. Review compatibility and permissions on the disposable project before retrying.' >&2
+          mkdir /tmp/hh-rehearsal
+          cd /tmp/hh-rehearsal
+          deb="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.deb"
+          curl -fsSL "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/${deb}" -o "$deb"
+          printf '%s  %s\n' "$SUPABASE_CLI_DEB_SHA256" "$deb" | sha256sum -c --strict
+          sudo dpkg -i "$deb" >install.log 2>&1
+          supabase init >/dev/null
+          if ! supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,mailpit,supavisor >start.log 2>&1; then
+            echo 'Supabase service startup failed before importing data.'
             exit 1
           fi
+          db=supabase_db_hh-rehearsal
+          docker inspect "$db" >/dev/null
+          # Remove connectivity to Auth, API and other services before feeding any SQL.
+          for network in $(docker inspect -f '{{range $key, $value := .NetworkSettings.Networks}}{{$key}} {{end}}' "$db"); do
+            docker network disconnect "$network" "$db"
+          done
+          test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' "$db")" = 0
 
-      - name: Verify restored application schema
+      - name: Restore, verify and roll back without exposing individual records
+        working-directory: /tmp/c2-restore/sql
         shell: bash
+        env:
+          RESTORE_DB_URL: ${{ inputs.target == 'disposable' && secrets.RESTORE_DB_URL || '' }}
         run: |
           set -euo pipefail
-          psql "$RESTORE_DB_URL" --variable ON_ERROR_STOP=1 -X -c "
-            select (select count(*) from public.profiles) as profiles,
-              (select count(*) from public.products) as products,
-              (select count(*) from public.product_images) as product_images,
-              (select count(*) from public.lister_storefronts) as storefronts,
-              (select count(*) from storage.objects) as storage_metadata;
-          "
+          umask 077
+          case "$TARGET" in
+            disposable)
+              test -n "$RESTORE_DB_URL"
+              client=(psql -X -w --dbname "$RESTORE_DB_URL") ;;
+            runner)
+              client=(docker exec -i supabase_db_hh-rehearsal psql -X -w -U postgres -d postgres) ;;
+            *) exit 1 ;;
+          esac
+          if ! "${client[@]}" -Atqc 'select 1' >connect.log 2>&1; then
+            if grep -qi 'password authentication failed' connect.log; then
+              echo 'Database authentication failed on the selected test target.'
+            else
+              echo 'Could not connect to the selected test target.'
+            fi
+            exit 1
+          fi
+          echo 'Test target connected.'
+          cat >before.sql <<'SQL'
+          begin;
+          set local statement_timeout='90s';
+          select 1 / (not exists (select 1 from pg_tables where schemaname='public')
+             and not exists (select 1 from auth.users)
+             and not exists (select 1 from storage.buckets)
+             and not exists (select 1 from storage.objects))::int;
+          SQL
+          cat >after.sql <<'SQL'
+          set session_replication_role = origin;
+          reset role;
+          select 1 / (exists (select 1 from public.products)
+             and exists (select 1 from public.profiles)
+             and not exists (select 1 from pg_tables where schemaname='public' and not rowsecurity)
+             and not exists (select 1 from public.product_images i left join public.products p on p.id=i.product_id where p.id is null)
+             and not exists (select 1 from public.profiles p left join auth.users u on u.id=p.id where u.id is null))::int;
+          select 'catalogue=' || encode(sha256(convert_to(string_agg(k,chr(10) order by k collate "C"),'UTF8')),'hex')
+            from (select 'p:'||id::text||':'||coalesce(image_url,'') k from public.products
+              union all select 'g:'||product_id::text||':'||image_url from public.product_images
+              union all select 's:'||user_id::text||':'||coalesce(logo_url,'') from public.lister_storefronts) c;
+          select 'inventory=' || encode(sha256(convert_to(string_agg(bucket_id||'/'||name||':'||(metadata->>'size'),chr(10) order by bucket_id collate "C",name collate "C"),'UTF8')),'hex') from storage.objects;
+          set local role anon;
+          select 'visibility=' || case when exists (select 1 from public.products) then 'nonempty' else 'empty' end;
+          reset role;
+          rollback;
+          select 1 / (not exists (select 1 from pg_tables where schemaname='public')
+             and not exists (select 1 from auth.users)
+             and not exists (select 1 from storage.buckets)
+             and not exists (select 1 from storage.objects))::int;
+          select 'rollback-ok';
+          SQL
+          # Use an isolated log. psql input, notices and error details can contain personal data.
+          printf 'set session_replication_role = replica;\n' > replica.sql
+          if ! cat before.sql roles.sql schema.sql replica.sql data.sql after.sql |
+            "${client[@]}" -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate >result.log 2>errors.log; then
+            code="$(grep -Eo '(ERROR|FATAL):  [A-Z0-9]{5}$' errors.log | tail -1 || true)"
+            echo "Restore or integrity check failed. ${code:-No SQLSTATE available.}"
+            exit 1
+          fi
+          grep -qx 'rollback-ok' result.log
+          grep -Ex 'catalogue=[0-9a-f]{64}' result.log
+          grep -Ex 'inventory=[0-9a-f]{64}|visibility=(empty|nonempty)' result.log
+          echo 'Application integrity checks and rollback verified.'
 
+      - name: Dispose of the isolated database
+        if: always() && inputs.target == 'runner'
+        shell: bash
+        run: |
+          if [[ -f /tmp/hh-rehearsal/supabase/config.toml ]]; then
+            (cd /tmp/hh-rehearsal && supabase stop --no-backup) >/dev/null 2>&1
+          fi
       - name: Remove decrypted restore material
         if: always()
         shell: bash

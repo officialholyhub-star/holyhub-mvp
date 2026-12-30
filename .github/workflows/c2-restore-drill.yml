@@ -15,13 +15,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: holyhub-c2-restore-drill
+  group: ${{ inputs.target == 'disposable' && 'holyhub-c2-restore-drill' || format('holyhub-rehearsal-{0}', inputs.target) }}
   cancel-in-progress: false
 
 jobs:
   restore:
     name: Verify encrypted backup in isolation
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.target == 'runner' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
       TARGET: ${{ inputs.target }}
@@ -155,7 +155,7 @@ jobs:
             --output /tmp/c2-restore/backup.tar.gz \
             --decrypt "$encrypted"
 
-          tar -xzf /tmp/c2-restore/backup.tar.gz -C /tmp/c2-restore/sql
+          tar -xzf /tmp/c2-restore/backup.tar.gz -C /tmp/c2-restore/sql roles.sql schema.sql data.sql
           for required in roles.sql schema.sql data.sql; do
             if [[ ! -s "/tmp/c2-restore/sql/${required}" ]]; then
               echo "Missing or empty required restore file: ${required}" >&2
@@ -163,6 +163,14 @@ jobs:
             fi
           done
           rm -f /tmp/c2-restore/backup.tar.gz
+          python3 - <<'PY'
+          import pathlib, re
+          data = pathlib.Path('/tmp/c2-restore/sql/data.sql').read_text()
+          for rel in ('auth.users','public.profiles','public.products','public.product_images','public.lister_storefronts','storage.objects'):
+              found = re.search(r'^COPY ' + re.escape(rel) + r' [^\n]* FROM stdin;\n(.*?)^\\\.$', data.replace('"',''), re.M|re.S)
+              state = 'omitted' if not found else ('populated' if found[1] else 'empty')
+              print(f'{rel}: {state}')
+          PY
 
       - name: Start a clean Supabase database on the disposable runner
         if: inputs.target == 'runner'
@@ -175,7 +183,13 @@ jobs:
           umask 077
           mkdir /tmp/hh-rehearsal
           cd /tmp/hh-rehearsal
-          deb="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.deb"
+          arch="$(dpkg --print-architecture)"
+          case "$arch" in
+            amd64) ;;
+            arm64) SUPABASE_CLI_DEB_SHA256='b9e20cf836721c47617a2e03ffd55370477d34f14b2bfa8e7442afe4f6ea7f4c' ;;
+            *) exit 1 ;;
+          esac
+          deb="supabase_${SUPABASE_CLI_VERSION}_linux_${arch}.deb"
           curl -fsSL "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/${deb}" -o "$deb"
           printf '%s  %s\n' "$SUPABASE_CLI_DEB_SHA256" "$deb" | sha256sum -c --strict
           sudo dpkg -i "$deb" >install.log 2>&1
@@ -238,6 +252,7 @@ jobs:
               union all select 'g:'||product_id::text||':'||image_url from public.product_images
               union all select 's:'||user_id::text||':'||coalesce(logo_url,'') from public.lister_storefronts) c;
           select 'inventory=' || encode(sha256(convert_to(string_agg(bucket_id||'/'||name||':'||(metadata->>'size'),chr(10) order by bucket_id collate "C",name collate "C"),'UTF8')),'hex') from storage.objects;
+          select 'accounts=' || encode(sha256(convert_to(string_agg(id::text,chr(10) order by id),'UTF8')),'hex') from auth.users;
           set local role anon;
           select 'visibility=' || case when exists (select 1 from public.products) then 'nonempty' else 'empty' end;
           reset role;
@@ -251,14 +266,22 @@ jobs:
           # Use an isolated log. psql input, notices and error details can contain personal data.
           printf 'set session_replication_role = replica;\n' > replica.sql
           if ! cat before.sql roles.sql schema.sql replica.sql data.sql after.sql |
-            "${client[@]}" -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate >result.log 2>errors.log; then
-            code="$(grep -Eo '(ERROR|FATAL):  [A-Z0-9]{5}$' errors.log | tail -1 || true)"
+            "${client[@]}" -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose >result.log 2>errors.log; then
+            code="$(grep -Eo '(ERROR|FATAL):  [A-Z0-9]{5}:' errors.log | tail -1 || true)"
             echo "Restore or integrity check failed. ${code:-No SQLSTATE available.}"
+          python3 - <<'PY'
+          import pathlib
+          errors=pathlib.Path('errors.log').read_text()
+          for term in ['already exists','permission denied','duplicate key','does not exist','unrecognized configuration','not supported','invalid command','division by zero','violates foreign key','must be owner','schema mismatch','could not connect','not a valid']:
+              if term in errors: print('Diagnostic class:',term)
+          PY
             exit 1
           fi
           grep -qx 'rollback-ok' result.log
           grep -Ex 'catalogue=[0-9a-f]{64}' result.log
-          grep -Ex 'inventory=[0-9a-f]{64}|visibility=(empty|nonempty)' result.log
+          grep -Ex 'accounts=[0-9a-f]{64}' result.log
+          grep -Ex 'visibility=(empty|nonempty)' result.log
+          grep -Ex 'inventory=[0-9a-f]{64}' result.log || echo 'No Storage metadata in this dump. Verify the separate file inventory.'
           echo 'Application integrity checks and rollback verified.'
 
       - name: Dispose of the isolated database

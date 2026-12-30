@@ -1,0 +1,42 @@
+name: C2 Storage Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holyhub-c2-storage-backup
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+      - name: Test snapshot checks without credentials
+        run: python3 scripts/test_backup_storage.py
+      - name: Encrypt and rehearse the entire file backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          STORAGE_BACKUP_KEY: ${{ secrets.STORAGE_BACKUP_KEY }}
+        run: python3 scripts/backup_storage.py
+      - name: Save only encrypted files and their checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: holyhub-storage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            holyhub-storage.tar.gz.gpg
+            holyhub-storage.tar.gz.gpg.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

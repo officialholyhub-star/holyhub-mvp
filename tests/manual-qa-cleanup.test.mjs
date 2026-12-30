@@ -93,7 +93,7 @@ test('listing allowance wording is correct below, at and above ten', async () =>
     const supabase = { from() { const q = { select() { return q; }, eq() { return q; }, order() { return q; }, then(resolve) { resolve({ data: [], count }); } }; return q; } };
     const { default: Page } = ui('app/lister/products/page.tsx', { 'next/link': props => React.createElement('a', props), '@/lib/auth/require-user': { requireRole: async () => ({ supabase, user: { id: 'seller' } }) }, '@/app/lister/actions': { deleteProduct() {} }, '@/components/help-icon': { HelpIcon() { return null; } }, '@/components/listing-stage': { ListingStage() { return null; } } });
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
-    assert.match(html, expected); assert.match(html, /Additional listings are £0.20 each; billing is not enabled/);
+    assert.match(html, expected); assert.match(html, /Private drafts are free\. Billing is disabled\./);
   }
 });
 

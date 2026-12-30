@@ -83,6 +83,7 @@ test('return URLs do not imply verification and approved countries stay explicit
 test('wrong-role Stripe Connect actions are denied before any Stripe account request', async () => {
   let stripeCalls = 0;
   const { startStripeConnect } = loadTypescript('app/lister/stripe-connect/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     'next/navigation': {redirect:()=>{}},
     'next/cache': {revalidatePath:()=>{}},
     '@/lib/auth/require-user': {requireRole: async role=>{assert.equal(role,'lister');throw new Error('wrong role');}},
@@ -106,6 +107,7 @@ test('seller Stripe account creation requires a verified legal profile and count
     },
   };
   const { startStripeConnect } = loadTypescript('app/lister/stripe-connect/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     'next/navigation': {redirect: path=>{throw new Error(path)}},
     'next/cache': {revalidatePath:()=>{}},
     '@/lib/auth/require-user': {requireRole:async()=>({supabase,user:{id:'alice'}})},
@@ -136,6 +138,7 @@ test('concurrent Stripe setup is reservation-atomic and never inserts incomplete
   const admin = {from(table){assert.equal(table,'seller_stripe_connect_accounts');return reservation}};
   const supabase = {from(){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{verification_status:'verified',country:'GB'},error:null})}}};
   const { startStripeConnect } = loadTypescript('app/lister/stripe-connect/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     'next/navigation': {redirect:path=>{throw new Error(path)}},
     'next/cache': {revalidatePath:()=>{}},
     '@/lib/auth/require-user': {requireRole:async()=>({supabase,user:{id:'alice'}})},
@@ -185,6 +188,7 @@ test('seller setup retries a failed database write with the same Stripe account 
   };
   const supabase = {from(){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:{verification_status:'verified',country:'GB'},error:null})}}};
   const { startStripeConnect } = loadTypescript('app/lister/stripe-connect/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     'next/navigation': {redirect:path=>{throw new Error(path)}},
     'next/cache': {revalidatePath:()=>{}},
     '@/lib/auth/require-user': {requireRole:async()=>({supabase,user:{id:'alice'}})},

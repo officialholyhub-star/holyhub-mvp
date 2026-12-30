@@ -23,6 +23,7 @@ function actionFor(owner = "seller-a", existing = { fulfilment_status: "packed",
     };
   } };
   const { updateSellerFulfilment } = loadTypescript("app/lister/orders/actions.ts", {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     "@/lib/auth/require-user": { requireRole: async role => { assert.equal(role, "lister"); return { user: { id: "seller-a" }, supabase: db }; } },
     "next/cache": { revalidatePath: path => invalidated.push(path) },
     "next/navigation": { redirect: location => { throw new Error(location); } },

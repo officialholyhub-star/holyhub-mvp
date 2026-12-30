@@ -135,6 +135,7 @@ test('temporary auth lookup failures do not mark accounts blocked or permissions
 test('login preserves safe return paths, rejects external redirects and gives resend guidance', async () => {
   for (const [next, destination] of [['/lister/orders?view=all', '/lister/orders?view=all'], ['https://evil.example', '/account'], ['//evil.example', '/account'], ['/auth/login', '/account']]) {
     const actions = load('app/auth/actions.ts', {
+      '@/lib/private-pilot': { INVITATION_ONLY: false },
       'next/navigation': { redirect }, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers() },
       '@/lib/supabase/server': { createClient: async () => ({ auth: { signInWithPassword: async () => ({ error: null }) } }) },
     });
@@ -142,6 +143,7 @@ test('login preserves safe return paths, rejects external redirects and gives re
     await assert.rejects(actions.login(data), error => error.message === `REDIRECT:${destination}`);
   }
   const actions = load('app/auth/actions.ts', {
+    '@/lib/private-pilot': { INVITATION_ONLY: false },
     'next/navigation': { redirect }, 'next/cache': { revalidatePath() {} },
     '@/lib/supabase/server': { createClient: async () => ({ auth: { signInWithPassword: async () => ({ error: { code: 'email_not_confirmed', message: 'private' } }) } }) },
   });

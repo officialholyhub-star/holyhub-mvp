@@ -120,6 +120,7 @@ test('external transfer reversal with the original transfer metadata still creat
 test('admin financial mutations require the existing admin role before opening privileged clients', async () => {
   let privileged = 0;
   const { managePayments } = loadTypescript('app/admin/payments/actions.ts', {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     '@/lib/auth/require-user': { requireRole: async role => { assert.equal(role, 'admin'); throw new Error('denied'); } },
     '@/lib/supabase/admin': { createAdminClient: () => { privileged++; throw new Error('must not run'); } },
     '@/lib/stripe': { getStripe: () => { privileged++; throw new Error('must not run'); } },
@@ -230,6 +231,7 @@ test('A113 queue discovers fee-delayed successful refunds separately from accoun
 async function adminRefund(share,extra={}) {
   const calls=[];let hydrated=0;
   const {managePayments}=loadTypescript('app/admin/payments/actions.ts',{
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     '@/lib/auth/require-user':{requireRole:async()=>({user:{id:'admin-reviewer'}})},
     '@/lib/supabase/admin':{createAdminClient:()=>({from:()=>({select(){return this;},eq(){return this;},single:async()=>({data:{order_id:'order-a'},error:null})}),
       rpc:async(name,args)=>{calls.push({name,args});return {data:'refund-a',error:null};}})},

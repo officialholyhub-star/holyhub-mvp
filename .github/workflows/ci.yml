@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [alea/stage4-payments]
   workflow_dispatch:
+    inputs:
+      isolated_database_tests:
+        description: Run additional local PostgreSQL 17 regressions with synthetic data
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   test-build:
@@ -28,6 +36,34 @@ jobs:
 
       - name: Contract and unit tests
         run: node --test tests/*.test.mjs
+
+      - name: Verify database permissions, payment safeguards and recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.isolated_database_tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgres:17
+          temporary=()
+          cleanup() {
+            for id in "${temporary[@]}"; do docker rm -f "$id" >/dev/null; done
+          }
+          trap cleanup EXIT
+          for name in holyhub-webhook-postgres holyhub-c2-mfa-postgres; do
+            id="$(docker run --rm -d --name "$name" --network none --tmpfs /var/lib/postgresql/data -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17)"
+            temporary+=("$id")
+            for attempt in {1..60}; do
+              if docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+              sleep 1
+            done
+            docker exec "$id" pg_isready -h 127.0.0.1 -U postgres
+          done
+          HOLYHUB_PAYMENT_TEST_CONTAINER=holyhub-webhook-postgres \
+          HOLYHUB_MFA_TEST_CONTAINER=holyhub-c2-mfa-postgres \
+          HOLYHUB_C11_LOCAL_TEST=1 HOLYHUB_DISPOSABLE_C13_DB=1 \
+          HOLYHUB_DISPOSABLE_TERMS_DB=1 HOLYHUB_DISPOSABLE_A191_DB=1 \
+            node --test --test-concurrency=1 tests/*-database.test.mjs tests/lister-application-permissions.test.mjs
+          bash tests/privacy/run.sh staging-model
+          bash tests/privacy/pilot.sh recovery
 
       - name: Lint
         run: npm run lint

@@ -20,6 +20,7 @@ function setup({ user = { id: 'user-1' }, proof = true, requestError = null, upd
     verifyOtp: async options => { calls.push(['verify', options]); return { data: { user }, error: callbackError }; },
   };
   const dependencies = {
+    '@/lib/private-pilot': { INVITATION_ONLY: false },
     '@/lib/supabase/server': { createClient: async () => ({ auth }) },
     'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: key => jar.has(key) ? { value: jar.get(key) } : undefined, set: (key, value, options) => { assert.equal(options.path, "/auth"); if (options.maxAge === 0) jar.delete(key); else jar.set(key, value); } }) },
     'next/navigation': { redirect: location => { throw Object.assign(new Error('redirect'), { location }); } },

@@ -28,6 +28,7 @@ function handler(type, session, { rpcError = null, signatureError = false, rpcTh
   vm.runInNewContext(code, {
     exports, process: { env: { STRIPE_WEBHOOK_SECRET: secret } }, console: { error: (...args) => logs.push(args), info: (...args) => logs.push(args) },
     require(name) {
+      if (name === '@/lib/private-pilot') return { PRIVATE_PILOT: false };
       if (name === '@/lib/stripe-processing-fee') return feeHelper;
       if (name === 'next/server') return { NextResponse: { json: (value, options) => Response.json(value, options) } };
       if (name === '@/lib/stripe') return { getStripe: () => ({ ...stripe, webhooks: { constructEvent(body, signature, key) {

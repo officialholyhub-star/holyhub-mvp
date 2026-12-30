@@ -4,6 +4,7 @@ import { loadTypescript } from './helpers/load-typescript.mjs';
 let payload;
 let response = { data: { user: { id: 'customer' }, session: {} }, error: null };
 const { signup, login, resendSignupConfirmation } = loadTypescript('app/auth/actions.ts', {
+  '@/lib/private-pilot': { INVITATION_ONLY: false },
   'next/navigation': { redirect: url => { throw new Error(`REDIRECT:${url}`); } },
   'next/cache': { revalidatePath() {} },
   'next/headers': { headers: async () => ({}), cookies: async () => ({}) },

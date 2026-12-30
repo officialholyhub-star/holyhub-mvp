@@ -62,6 +62,7 @@ test("profile and email actions still authenticate, save the expected fields, an
   const writes = [];
   const redirect = location => { throw new Error(location); };
   const actions = loadTypescript("app/account/actions.ts", {
+    '@/lib/private-pilot': { PRIVATE_PILOT: false },
     "next/navigation": { redirect }, "next/cache": { revalidatePath: path => writes.push(["revalidate", path]) },
     "@/lib/auth/require-user": { requireUser: async () => ({ user: { id: "account-user" }, supabase: {
       from: table => ({ update: values => ({ eq: (field, value) => { writes.push([table, values.full_name, field, value]); return { select: () => ({ maybeSingle: async () => ({ data: { id: value }, error: null }) }) }; } }) }),

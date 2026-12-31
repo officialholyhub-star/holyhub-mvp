@@ -76,6 +76,7 @@ async function renderApplication(application, readError, params={}) {
   '@/lib/auth/require-user':{requireUser:async()=>({user:{id:'fixture',email:'alex@example.test'},supabase:{from:table=>table==='profiles'?{select(){return this;},eq(){return this;},single:async()=>({data:{full_name:'Alex'}})}:table==='seller_legal_profiles'?{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:null,error:null})}:f.supabase.from(table)}})},
   '@/lib/product-categories':loadTypescript('lib/product-categories.ts'),
   '@/lib/lister-applications':loadTypescript('lib/lister-applications.ts'),
+  '@/lib/lister-fees':loadTypescript('lib/lister-fees.ts'),
   '@/lib/seller-legal':legalModule,
   '@/components/seller-legal-fields':{SellerLegalFields:()=>React.createElement('div',{'data-testid':'seller-legal-fields'})},
   '@/components/application-category-field':loadComponent('components/application-category-field.tsx',{'@/components/draft-form':{FormRecovery:()=>null},'@/lib/form-drafts':{readDraft:()=>null},'@/lib/product-categories':loadTypescript('lib/product-categories.ts'),'@/lib/application-categories':loadTypescript('lib/application-categories.ts')}),

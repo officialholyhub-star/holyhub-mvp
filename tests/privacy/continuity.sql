@@ -20,6 +20,17 @@ set local request.jwt.claim.sub=:'b';
 select pg_temp.expect(not exists(table product_working_drafts) and not exists(table lister_progress)
  and not exists(table listing_usage),'foreign drafts, setup and usage private');
 reset role;
+-- Model another permissive policy granting reads. The pilot restriction still wins.
+savepoint broad_read;
+create policy fixture_allow_pictures on storage.objects for select to authenticated using (true);
+set local role authenticated;
+set local request.jwt.claim.sub=:'b';
+select pg_temp.expect(not exists(select from storage.objects where owner_id=:'a'),
+ 'invited seller B cannot see A private objects even with another permissive policy');
+set local request.jwt.claim.sub=:'a';
+select pg_temp.expect(exists(select from storage.objects where name=:'partial'),
+ 'invited owner can resume the saved photo');
+rollback to broad_read;
 update private.pilot_gate set enabled=false;
 savepoint usage_fixture;
 insert into listing_usage select :'a',gen_random_uuid() from generate_series(1,9);

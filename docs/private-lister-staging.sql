@@ -142,6 +142,14 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function private.pilot_discarded(text,text) from public,anon,authenticated,service_role;
 grant execute on function private.pilot_discarded(text,text) to authenticated;
+-- A pre-existing published product policy must never expose another pilot
+-- seller's private object. Existing admin MFA and invitation checks still apply.
+create policy pilot_private_read on storage.objects as restrictive for select to authenticated
+  using (bucket_id not in ('product-images-private','lister-logos-private')
+    or (owner_id=auth.uid()::text and split_part(name,'/',1)=auth.uid()::text)
+    or private.has_role('admin'));
+create policy pilot_private_no_guest on storage.objects as restrictive for select to anon
+  using (bucket_id not in ('product-images-private','lister-logos-private'));
 create policy pilot_images_insert on storage.objects as restrictive for insert to anon, authenticated
   with check (bucket_id not in ('product-images','lister-logos'));
 create policy pilot_no_reuse on storage.objects as restrictive for insert to authenticated

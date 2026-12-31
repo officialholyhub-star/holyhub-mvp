@@ -1,4 +1,8 @@
 update private.pilot_invitations set revoked_at=null,expires_at=now()+interval '1 day';
+select pg_temp.expect(not exists(select from listing_usage where product_id=:'pending'),
+ 'pending and rejected product did not consume a slot on a fresh pilot');
+-- Simulate an unrelated, previously approved item. Preserve past usage on deletion.
+insert into listing_usage values (:'a',gen_random_uuid());
 set local role authenticated;
 set local request.jwt.claim.sub=:'a';
 insert into lister_progress values(:'a',4) on conflict(user_id) do update set step=excluded.step;
@@ -11,7 +15,7 @@ update product_working_drafts set fields='{"name":"Revised"}' where id=:'work' a
 update product_working_drafts set fields='{}' where id=:'work' and revision=1;
 select pg_temp.expect(not claim_pilot_cleanup('product-images-private',:'partial')
  and (select fields->>'name'='Revised' and revision=2 from product_working_drafts),'pinned image and stale save refused');
-select pg_temp.expect((select count(*)=1 from listing_usage) and not has_table_privilege('authenticated','listing_usage','delete,insert,update'),'only historical submitted item counted once');
+select pg_temp.expect((select count(*)=1 from listing_usage) and not has_table_privilege('authenticated','listing_usage','delete,insert,update'),'only historical approved item counted once');
 set local request.jwt.claim.sub=:'b';
 select pg_temp.expect(not exists(table product_working_drafts) and not exists(table lister_progress)
  and not exists(table listing_usage),'foreign drafts, setup and usage private');

@@ -86,7 +86,7 @@ grant execute on function public.finish_working_draft(uuid,integer,jsonb,text[],
 create function private.record_listing_usage() returns trigger
 language plpgsql security definer set search_path='' as $$
 begin
- if new.is_published or new.review_status in ('pending','approved','rejected') then
+ if new.review_status = 'approved' then
   insert into public.listing_usage values(new.lister_user_id,new.id) on conflict do nothing;
  end if;
  return new;
@@ -94,7 +94,8 @@ end $$;
 revoke all on function private.record_listing_usage() from public,anon,authenticated,service_role;
 create trigger record_listing after insert or update on public.products
  for each row execute function private.record_listing_usage();
--- Reconcile historical deletions and previously submitted drafts before opening.
+-- Fresh pilot only. Preserve earlier approval evidence separately for manual
+-- reconciliation. Never assume publication, pending review or rejection was approval.
 insert into public.listing_usage select lister_user_id,id from public.products
- where is_published or review_status in ('pending','approved','rejected') on conflict do nothing;
+ where review_status='approved' on conflict do nothing;
 commit;

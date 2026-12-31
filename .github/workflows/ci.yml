@@ -22,7 +22,7 @@ jobs:
       # The pilot checks its project at build time. Use only synthetic values here.
       NEXT_PUBLIC_PILOT_PROJECT_REF: holyhubpilotfixture1
       NEXT_PUBLIC_SUPABASE_URL: https://holyhubpilotfixture1.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture-QTD1D1gAWLWr5Wig_LNMx7B44
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
     steps:
       - name: Check out repository
@@ -38,6 +38,11 @@ jobs:
 
       - name: Contract and unit tests
         run: node --test tests/*.test.mjs
+
+      - name: Check private shop and product drafts with two isolated sellers
+        run: |
+          docker run --rm --network none --user postgres --entrypoint bash \
+            -v "$PWD:/workspace:ro" -w /workspace postgres:17 tests/privacy/shop-draft.sh
 
       - name: Verify database permissions, payment safeguards and recovery
         if: github.event_name == 'workflow_dispatch' && inputs.isolated_database_tests

@@ -10,8 +10,8 @@ const headers = {
 
 function form(failed = false) {
   return new NextResponse(`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>HolyHub private pilot</title>
-<main><h1>HolyHub</h1><h2>Invited lister sign-in</h2>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>HolyHub early access</title>
+<main><h1>HolyHub</h1><h2>Invited lister sign-in</h2><p>Welcome to HolyHub early access. Live selling is not enabled yet.</p>
 ${failed ? '<p role="alert">Access unavailable. Check your details or contact your host.</p>' : ""}
 <form method="post" action="/pilot-login">
 <p><label>Email <input required type="email" autocomplete="username" name="email" maxlength="254"></label></p>
@@ -23,6 +23,14 @@ ${failed ? '<p role="alert">Access unavailable. Check your details or contact yo
 
 export async function GET(request: Request) {
   const notice = new URL(request.url).searchParams.get("notice");
+  if (notice === "coming-soon") {
+    return new NextResponse(`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>HolyHub · Coming soon</title>
+<main><h1>HolyHub</h1><h2>Coming soon</h2>
+<p>Our marketplace is getting ready to open. Early access is by invitation only.</p>
+<p><a href="/pilot-login">Invited lister sign-in</a></p></main>
+<footer><a href="/pilot-login?notice=privacy">Privacy Notice</a> · <a href="/pilot-login?notice=cookies">Cookie &amp; Device Storage Notice</a></footer></html>`, { headers });
+  }
   if (notice !== "privacy" && notice !== "cookies") return form();
   // Render only the existing static notices. The authenticated layout and all
   // marketplace routes retain their invitation checks.

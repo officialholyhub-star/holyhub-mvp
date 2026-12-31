@@ -2445,3 +2445,18 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; transform: non
   .listing-progress .row-actions { flex-wrap: wrap; }
   .listing-progress .button { white-space: normal; }
 }
+
+.basket-summary fieldset { min-inline-size: 0; margin: 1rem 0; padding: 0; border: 0; }
+.basket-summary fieldset label { display: grid; gap: .35rem; min-width: 0; }
+.basket-summary fieldset input { width: 100%; min-width: 0; }
+@media (max-width: 600px) {
+  .basket-layout { grid-template-columns: minmax(0, 1fr); }
+  .basket-summary .button { width: 100%; min-height: 44px; white-space: normal; }
+  .basket-summary fieldset input, .lister-application :is(input, select, textarea) { font-size: 16px; }
+}
+.seller-legal-fields .company-details,
+.seller-legal-fields .office-address { display: grid; gap: 1rem; }
+.seller-legal-fields:has(select[name="entity_type"] option[value="sole_trader"]:checked) .registration-number,
+.seller-legal-fields:has(select[name="entity_type"] option:checked:not([value="limited_company"], [value="llp"])) .company-details,
+.seller-legal-fields:has(input[name="office_same"]:checked) .office-address { display: none; }
+.form summary, .auth-wrap summary { cursor: pointer; padding-block: .75rem; }

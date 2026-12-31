@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { approvedListerTerms } from "@/lib/lister-terms-approval";
 import { requireRole } from "@/lib/auth/require-user";
 
 export async function acceptListerTerms(formData: FormData) {
@@ -15,6 +16,9 @@ export async function acceptListerTerms(formData: FormData) {
   if (typeof displayedVersion !== "string" || !displayedVersion.trim() || displayedVersion.length > 100
     || typeof displayedHash !== "string" || !/^[0-9a-f]{64}$/.test(displayedHash)) {
     redirect("/lister/terms?error=Please%20refresh%20and%20read%20the%20current%20Lister%20Terms%20before%20accepting.");
+  }
+  if (!approvedListerTerms(displayedVersion, displayedHash)) {
+    redirect("/lister/terms?error=Terms%20are%20under%20review.");
   }
   const { data: version, error } = await supabase.rpc("accept_current_lister_terms", {
     p_source: "lister_portal",

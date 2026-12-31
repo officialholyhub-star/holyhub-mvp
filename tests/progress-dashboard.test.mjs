@@ -10,7 +10,7 @@ const dependencies = {
   '@/lib/fulfilment-summary': { getSellerFulfilmentSummary: async () => null },
   '@/app/lister/actions': {}, './actions': {}, '@/components/storefront-form': { StorefrontForm: () => null },
 };
-function listerClient({ shop = { business_name: 'Shop' }, products = [], shopError = null, productError = null, sales = 0 } = {}) {
+function listerClient({ shop = { business_name: 'Shop', description:'Books',category_type:'Books',dispatch_window:'1-2-working-days',delivery_charge:0,delivery_option:'free' }, products = [], shopError = null, productError = null, sales = 0 } = {}) {
   return { from(table) { return query(table === 'lister_storefronts' ? { data: shop, error: shopError } : table === 'products' ? { data: products, error: productError } : { count: sales, data: [] }); } };
 }
 test('saved shop with no products offers first product regardless of cookie position', async () => {
@@ -102,4 +102,35 @@ test('ordinary success-page revisits preserve a newer draft; confirmed-save retu
   const saved = await page('app/lister/onboarding/success/page.tsx', supabase, { saved: 'new' }, deps);
   assert.match(saved, /CLEAR SAVED DRAFT/);
   await assert.rejects(page('app/lister/onboarding/success/page.tsx', client({ data: [] }), { saved: 'new' }, deps), /redirect:\/lister\/products\?saved=new/);
+});
+
+test('prior listing usage survives an empty catalogue and a stale setup cookie', async () => {
+  const db = listerClient();
+  const from = db.from;
+  db.from = table => table === 'listing_usage' ? query({count:8}) : from(table);
+  const deps = {...dependencies, 'next/headers': {cookies: async () => ({get: () => ({value:'1:later'})})}};
+  const home = await page('app/lister/page.tsx', db, {}, deps);
+  assert.doesNotMatch(home, /Continue shop setup|Add your first product|Set up payments with Stripe/);
+  const setup = await page('app/lister/onboarding/page.tsx', db, {}, deps);
+  assert.match(setup, /View products and drafts/);
+  assert.match(setup, /Seller details needed/);
+  assert.doesNotMatch(setup, /Step 1 of 6/);
+});
+
+test('favourites offer a return to account and one marketplace link', async () => {
+  const db = client({data:[]});
+  const html = await page('app/account/favourites/page.tsx', db, {}, {
+    '@/lib/auth/require-user': {requireUser: async () => ({supabase:db, user:{id:'buyer'}})},
+    '@/components/favourite-button': {},
+  });
+  assert.match(html, /href="\/account"/);
+  assert.equal(html.match(/href="\/marketplace"/g)?.length, 1);
+});
+
+test('a saved private product skips first-product guidance without consuming a listing', async () => {
+  const {firstProductStatus} = load('lib/lister-onboarding.ts');
+  const db = {from: table => query({count: table === 'products' ? 4 : 0})};
+  assert.equal(await firstProductStatus(db, 'owner'), 'returning');
+  assert.equal(await firstProductStatus(client({count:0}), 'owner'), 'first');
+  assert.equal(await firstProductStatus(client({error:{}}), 'owner'), 'unknown');
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { approvedListerTerms } from "@/lib/lister-terms-approval";
 import { requireRole } from "@/lib/auth/require-user";
 import { acceptListerTerms } from "./actions";
 
@@ -17,6 +18,7 @@ export default async function ListerTermsAcceptancePage({ searchParams }: { sear
   const currentResult = await supabase.rpc("get_current_lister_terms");
   const current = (Array.isArray(currentResult.data) ? currentResult.data[0] : null) as CurrentTerms | null;
 
+  const available = current && approvedListerTerms(current.version, current.content_sha256, current.published_path);
   let accepted = false;
   let acceptanceError = false;
   if (current) {
@@ -39,7 +41,7 @@ export default async function ListerTermsAcceptancePage({ searchParams }: { sear
       {params.message && <p className="notice notice-success" role="status">{params.message}</p>}
       {(currentResult.error || acceptanceError) && <p className="notice notice-error" role="alert">We couldn&apos;t check your Lister Terms status. Please refresh before continuing.</p>}
 
-      {!currentResult.error && !current && <div className="notice notice-info">
+      {!currentResult.error && !available && !accepted && <div className="notice notice-info">
         <strong>Final Lister Terms are still being reviewed.</strong>
         <p>You can continue preparing your shop, but customer sales remain unavailable until the final reviewed version is published and accepted.</p>
       </div>}
@@ -49,7 +51,7 @@ export default async function ListerTermsAcceptancePage({ searchParams }: { sear
         <p>Version {current.version}</p>
       </div>}
 
-      {current && !currentResult.error && !accepted && !acceptanceError && <form action={acceptListerTerms} className="form">
+      {current && available && !currentResult.error && !accepted && !acceptanceError && <form action={acceptListerTerms} className="form">
         {params.onboarding === "1" && <input type="hidden" name="onboarding" value="1" />}
         <input type="hidden" name="terms_version" value={current.version} />
         <input type="hidden" name="terms_sha256" value={current.content_sha256} />

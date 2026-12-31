@@ -229,9 +229,9 @@ test('export failures stay in the order UI with recovery rather than exposing re
 });
 
 test('storefront zero-row saves return an error without success navigation or logo cleanup', async () => {
-  const client = { from: () => { let saving = false; return { select() { return this; }, eq() { return this; }, update() { saving = true; return this; }, maybeSingle: async () => saving ? { data: null, error: null } : { data: { user_id: 'owner', logo_url: null }, error: null } }; } };
-  const action = load('app/lister/actions.ts', { 'next/navigation': { redirect }, 'next/cache': { revalidatePath() {} }, '@/lib/auth/require-user': { requireRole: async () => ({ user: { id: 'owner' }, supabase: client }) } }).saveStorefront;
-  const data = new FormData(); for (const [key, value] of Object.entries({ business_name: 'Fixture shop', description: 'Handmade products', category_type: 'Books', delivery_charge: '0' })) data.set(key, value);
+  const client = { rpc: async () => ({ data: null, error: null }) };
+  const action = load('app/lister/storefront/actions.ts', { 'next/navigation': { redirect }, 'next/cache': { revalidatePath() {} }, '@/lib/auth/require-user': { requireRole: async () => ({ user: { id: 'owner' }, supabase: client }) } }).saveStorefront;
+  const data = new FormData(); for (const [key, value] of Object.entries({ business_name: 'Fixture shop', description: 'Handmade products', category_type: 'Books', delivery_charge: '0', dispatch_window:'1-2-working-days', shop_revision:'0', shop_updated_at:'' })) data.set(key, value);
   const result = await action({ error: '' }, data);
   assert.match(result.error, /couldn't confirm your shop was saved/);
 });

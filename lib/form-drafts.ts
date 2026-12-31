@@ -8,7 +8,7 @@ export function editableDraft(data: FormData) {
   }
   return values;
 }
-export function readDraft(key: string): Record<string, string[]> | null {
+export function readDraft(key: string, maxAge = DRAFT_MAX_AGE): Record<string, string[]> | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) || "null");
     // Preserve first-product drafts saved by the previous guided form.
@@ -18,7 +18,11 @@ export function readDraft(key: string): Record<string, string[]> | null {
         .filter(([field, value]) => /^(name|description|category_type|price|stock_quantity|size_guide_url|variant_(XS|S|M|L|XL|XXL)|gallery_present|image_url|image_urls|images)$/.test(field) && (typeof value === "string" || (Array.isArray(value) && value.every(item => typeof item === "string"))))
         .map(([field, value]) => [field, Array.isArray(value) ? value : [value as string]]));
     }
-    if (!saved || typeof saved.at !== "number" || Date.now() - saved.at > DRAFT_MAX_AGE || !saved.values || typeof saved.values !== "object") return null;
+    if (!saved || typeof saved.at !== "number" || !saved.values || typeof saved.values !== "object") return null;
+    if (Date.now() - saved.at > maxAge) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
     return Object.fromEntries(Object.entries(saved.values).filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].every(value => typeof value === "string")));
   } catch { return null; }
 }

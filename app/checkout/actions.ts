@@ -47,7 +47,7 @@ export async function startCheckout(formData: FormData) {
   const deliveryAddress = readDeliveryAddress(formData);
   if (!deliveryAddress) checkoutError("Please enter a valid delivery address in England, Scotland or Wales. Other delivery territories are not supported yet.");
 
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser({ returnToBasket: true });
   const requestedQuantities = new Map<string, { id: string; quantity: number; variantId?: string }>();
   for (const item of basket) {
     const key = `${item.id}:${item.variantId ?? "base"}`;

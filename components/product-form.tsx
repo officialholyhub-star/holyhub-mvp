@@ -1,5 +1,8 @@
 "use client";
 
+import { Earnings } from "./earnings";
+import { DraftSync } from "./draft-sync";
+import { syncProduct } from "@/app/lister/actions";
 import { PRIVATE_PILOT } from "@/lib/private-pilot";
 import Image from "next/image";
 import Link from "next/link";
@@ -63,7 +66,9 @@ export function ProductForm({ working, action, userId, product, error, children,
   const [isUploading, setIsUploading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(product?.category_type ?? "");
   const saving = useRef(false);
-  const draftKey = `hh-product-draft-${userId}-${product?.id ?? working?.id ?? "new"}`;
+  const [price, setPrice] = useState(String(product?.price ?? ""));
+  const [activeId, setActiveId] = useState(working?.id);
+  const draftKey = `hh-product-draft-${userId}-${product?.id ?? activeId ?? "new"}`;
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [draftImages, setDraftImages] = useState<string[]>([]);
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -74,6 +79,7 @@ export function ProductForm({ working, action, userId, product, error, children,
       const draft = working && (!error || !saved) ? { ...working.fields, gallery_present: "1", images: working.images } as Record<string, string | string[]> : saved ? Object.fromEntries(Object.entries(saved).map(([key, values]) => [key, key === "images" ? values : values[0]])) : null;
       if (draft) {
         setDraftValues(Object.fromEntries(Object.entries(draft).filter((entry): entry is [string, string] => typeof entry[1] === "string")));
+        setPrice(String(draft.price ?? ""));
         setSelectedCategory(String(draft.category_type || ""));
         setDraftImages(Array.isArray(draft.images) ? draft.images : []);
         for (const control of formRef.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name], textarea[name]")) {
@@ -82,6 +88,7 @@ export function ProductForm({ working, action, userId, product, error, children,
       }
     } catch { /* Storage may be disabled. */ }
     saving.current = false;
+
     setDraftLoaded(true);
   }
   // Also capture hidden upload fields, which can change without a DOM input event.
@@ -94,7 +101,7 @@ export function ProductForm({ working, action, userId, product, error, children,
     };
     const timer = setInterval(save, 750);
     window.addEventListener("pagehide", save);
-    return () => { save(); clearInterval(timer); window.removeEventListener("pagehide", save); };
+    return () => { clearInterval(timer); window.removeEventListener("pagehide", save); };
   }, [draftLoaded, draftKey]);
   const hasSupportedCategory = isProductCategory(selectedCategory);
   const isApparel = selectedCategory === "Apparel";
@@ -106,7 +113,11 @@ export function ProductForm({ working, action, userId, product, error, children,
       {guidedMode && <><p className="eyebrow">Step 5 of 5 · Your first product</p><h1>Let’s create your first listing</h1><p><Link href="/lister/products/bulk">Adding lots of products? Bulk upload with CSV →</Link></p><ol className={setupStyles.steps} aria-label="Product steps">{labels.map((label,index)=><li key={label}><button type="button" aria-current={step===index?"step":undefined} disabled={index>step} onClick={()=>setStep(index)}>{index+1}. {label}</button></li>)}</ol><h2 tabIndex={-1} ref={headingRef}>{labels[step]}</h2></>}
       <form ref={formRef} className="form" action={action} onInvalidCapture={event => { const section = (event.target as HTMLElement).closest<HTMLElement>("[data-step]"); if (section) setStep(Number(section.dataset.step)); }} onSubmit={event => { if (guidedMode && step < 4 && (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !== "incomplete") { event.preventDefault(); nextStep(); } else if (formRef.current) { saving.current = true; const data = new FormData(formRef.current); writeDraft(draftKey, { ...editableDraft(data), images: data.getAll("image_urls").map(String) }); } }}>
         {guidedMode && <input type="hidden" name="draft_step" value={step} />}
-        {working && <><input type="hidden" name="working_id" value={working.id}/><input type="hidden" name="working_version" value={working.revision}/></>}
+        {!product && draftLoaded && <DraftSync initial={working ?? {revision: 0}} save={syncProduct} paused={isUploading} onCreated={id => {
+          setActiveId(id);
+          window.history.replaceState(null, "", "/lister/products/new?draft=" + encodeURIComponent(id));
+          try { sessionStorage.removeItem(draftKey); sessionStorage.removeItem(draftKey.slice(0,-4)); } catch { /* Server copy is durable. */ }
+        }} />}
         <FormRecovery onSettled={restoreDraft} />
         {guidedMode && <input type="hidden" name="onboarding" value="1" />}
         {product && <input type="hidden" name="product_id" value={product.id} />}
@@ -141,7 +152,8 @@ export function ProductForm({ working, action, userId, product, error, children,
         <fieldset className={styles.section} hidden={guidedMode && step !== 2} data-step="2"><legend>Price & stock</legend>
           <div className="field">
           <label htmlFor="price">Price (£)</label>
-            <input id="price" name="price" type="number" min="0" step="0.01" defaultValue={product?.price ?? ""} required />
+            <input onChange={event => setPrice(event.target.value)} id="price" name="price" type="number" min="0" step="0.01" defaultValue={product?.price ?? ""} required />
+            <Earnings price={price} delivery={Number(deliveryCharge)} />
           </div>
 
         {isApparel ? (
@@ -179,7 +191,7 @@ export function ProductForm({ working, action, userId, product, error, children,
         {guidedMode && <div className={setupStyles.actions}>{step > 0 && <button type="button" className="button button-quiet" onClick={()=>setStep(step-1)}>Back</button>}{step < 4 && <button type="button" className="button button-primary" disabled={isUploading} onClick={nextStep}>Continue →</button>}</div>}
         {!product && <button className="button button-quiet" type="submit" name="publication_action" value="incomplete" formNoValidate disabled={!draftLoaded || isUploading}>Save incomplete draft and finish later</button>}
       </form>
-      {guidedMode && <p className="muted-small">Save an incomplete draft to continue on another device from Products.</p>}
+      {guidedMode && <p className="muted-small">Resume a saved draft from Products on any device.</p>}
       {children}
     </div>
   );

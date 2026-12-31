@@ -63,6 +63,11 @@ test('pilot sign-in offers both canonical notices without a session or additiona
     return response.text();
   };
   const login = await read('');
+  const landing = new URL((await visit('/',session(false))).headers.get('location'));
+  assert.equal(landing.search, '?notice=coming-soon');
+  const coming = await read(landing.search);
+  assert.match(coming,/Coming soon/);
+  assert.doesNotMatch(coming,/<form|<script|href="\/products/);
   assert.match(login, /notice=privacy/);
   assert.match(login, /notice=cookies/);
   assert.equal(await read('?notice=admin'), login);

@@ -33,6 +33,13 @@ test('two synthetic application sessions through approval fixture, shop, returns
         };
       },
       rpc(name,args) {
+        if (name === 'save_shop') {
+          assert.equal(args.p_final,true);
+          assert.equal(args.p_revision,0);
+          assert.equal(args.p_updated_at,null);
+          rows.set('lister_storefronts'+id,{user_id:id,...args.p_fields});
+          return { data:1 };
+        }
         if (name === 'accept_current_lister_terms') return { data: args.p_version };
         assert.equal(name,'save_product_with_images');
         assert.equal(args.p_values.is_published,false);
@@ -59,7 +66,7 @@ test('two synthetic application sessions through approval fixture, shop, returns
     assert.ok(rows.has('lister_applications'+id));
     approved = true;
     const { saveStorefront } = loadTypescript('app/lister/storefront/actions.ts',deps);
-    await assert.rejects(saveStorefront({},form({...shop,onboarding:'1',delivery_charge:'0',dispatch_window:'1-2-working-days'})),/lister\/onboarding/);
+    await assert.rejects(saveStorefront({},form({...shop,onboarding:'1',shop_revision:'0',shop_updated_at:'',delivery_charge:'0',dispatch_window:'1-2-working-days'})),/lister\/onboarding/);
     await assert.rejects(saveReturnsAddress(form({destination:'separate'})),/invalid/);
     const separate = {destination:'separate',line1:'Private '+index,city:'London',postcode:'E1 1AA',country:'GB',user_id:other};
     await assert.rejects(saveReturnsAddress(form(separate)),/saved/);
@@ -67,7 +74,7 @@ test('two synthetic application sessions through approval fixture, shop, returns
     const html = render(await page({searchParams:Promise.resolve({})}));
     assert.ok(html.includes('Private '+index) && !html.includes('Private '+(1-index)));
     if (!index) await assert.rejects(saveReturnsAddress(form({...separate,destination:'business'})),/saved/);
-    const {acceptListerTerms} = loadTypescript('app/lister/terms/actions.ts',deps);
+    const {acceptListerTerms} = loadTypescript('app/lister/terms/actions.ts',{...deps, '@/lib/lister-terms-approval': {approvedListerTerms: (version, hash) => version === 'fixture' && hash === 'a'.repeat(64)}});
     await assert.rejects(acceptListerTerms(form({terms_version:'fixture',terms_sha256:'a'.repeat(64),accept_terms:'on'})),/accepted/);
     const {createProduct} = loadTypescript('app/lister/actions.ts',deps);
     const draft = {gallery_present:'1',name:'Book',description:'Test book',category_type:'Books',stock_quantity:'1',price:'5.00',publication_action:'draft'};
@@ -112,7 +119,7 @@ test('approved application prefill keeps welcome and cannot replace a saved shop
       from:()=>({select(){return this;},eq(){return this;},maybeSingle:()=>({data:shop})}),
     }})},
     'next/headers':{cookies:async()=>({get:()=>({value:step+':later'})})},
-    '@/lib/lister-applications':{getListerApplication:async()=>({application:{business_name:'Prefilled',website_or_social:''}})},
+    '@/lib/lister-applications':{getListerApplication:async()=>({application:{status:'approved',business_name:'Prefilled',website_or_social:''}})},
     '@/lib/lister-activation':{loadListerActivation:async()=>({identity:{},terms:{state:'waiting'},dispatch:{}})},
     '@/lib/stripe-connect-server':{loadSellerStripeMapping:async()=>null},
     '@/app/lister/storefront/actions':{saveStorefront:async()=>{}},
@@ -124,6 +131,8 @@ test('approved application prefill keeps welcome and cannot replace a saved shop
   step = 5;
   assert.match(render(await page()),/Prefilled/);
   shop = {business_name:'Saved'};
+  assert.match(render(await page()), /description, category, dispatch timeframe, delivery charge/);
+  Object.assign(shop, {description:'Books',category_type:'Books',dispatch_window:'1-2-working-days',delivery_charge:0,delivery_option:'free'});
   assert.match(render(await page()),/Skip Stripe for now/);
   step = 6;
   assert.match(render(await page()),/Prepare your products/);

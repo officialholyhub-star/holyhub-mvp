@@ -34,9 +34,11 @@ function isValidEmail(email: string) {
 }
 
 function sellerLegalFromFormData(formData: FormData): SellerLegalInput {
+  const entity = clean(formData.get("entity_type"));
+  const reuseOffice = (entity === "limited_company" || entity === "llp") && formData.get("office_same") === "on";
   return normalizeSellerLegalInput({
     legal_name: clean(formData.get("legal_name")),
-    entity_type: clean(formData.get("entity_type")),
+    entity_type: entity,
     address_line1: clean(formData.get("address_line1")),
     address_line2: clean(formData.get("address_line2")),
     city: clean(formData.get("city")),
@@ -51,11 +53,11 @@ function sellerLegalFromFormData(formData: FormData): SellerLegalInput {
     contact_phone: clean(formData.get("contact_phone")),
     registration_number: clean(formData.get("registration_number")),
     registration_jurisdiction: clean(formData.get("registration_jurisdiction")),
-    registered_office_line1: clean(formData.get("registered_office_line1")),
-    registered_office_line2: clean(formData.get("registered_office_line2")),
-    registered_office_city: clean(formData.get("registered_office_city")),
-    registered_office_postcode: clean(formData.get("registered_office_postcode")),
-    registered_office_country: clean(formData.get("registered_office_country")),
+    registered_office_line1: clean(formData.get(reuseOffice ? "address_line1" : "registered_office_line1")),
+    registered_office_line2: clean(formData.get(reuseOffice ? "address_line2" : "registered_office_line2")),
+    registered_office_city: clean(formData.get(reuseOffice ? "city" : "registered_office_city")),
+    registered_office_postcode: clean(formData.get(reuseOffice ? "postcode" : "registered_office_postcode")),
+    registered_office_country: clean(formData.get(reuseOffice ? "country" : "registered_office_country")),
     vat_number: clean(formData.get("vat_number")),
   });
 }

@@ -1,3 +1,4 @@
+import { LISTER_FEE_NOTICE } from "@/lib/lister-fees";
 import { loadListerActivation } from "@/lib/lister-activation";
 import { ListingStage } from "@/components/listing-stage";
 import { ClearDraft } from "@/components/draft-form";
@@ -37,7 +38,7 @@ export default async function ListerProductsPage({ searchParams }: { searchParam
         <p key={draft.id}><Link href={`/lister/products/new?draft=${draft.id}`}>Resume unfinished draft · {String(draft.fields.name || "Untitled")}</Link></p>)}
       {params.saved && <ClearDraft draftKey={`hh-product-draft-${user.id}-${params.saved}`} />}
       {params.message && <p className="notice notice-success">{params.message}</p>}
-      {countError || productCount == null ? <p role="alert">Listing count unavailable. Refresh to try again.</p> : <p className="notice notice-info">{(productCount ?? 0) < 10 ? `${productCount ?? 0} of your 10 free listings used · ${10 - (productCount ?? 0)} remaining.` : productCount === 10 ? "Your 10 free listings are used." : `Your first 10 listings are free; ${(productCount ?? 0) - 10} ${(productCount ?? 0) - 10 === 1 ? "listing is" : "listings are"} beyond your free allowance.`} Private drafts are free. Billing is disabled.</p>}
+      {countError || productCount == null ? <p role="alert">Listing count unavailable. Refresh to try again.</p> : <p className="notice notice-info">{(productCount ?? 0) < 10 ? `${productCount ?? 0} of your 10 free listings used · ${10 - (productCount ?? 0)} remaining.` : productCount === 10 ? "Your 10 free listings are used." : `Your first 10 listings are free; ${(productCount ?? 0) - 10} ${(productCount ?? 0) - 10 === 1 ? "listing is" : "listings are"} beyond your free allowance.`} Private drafts are free. Billing is disabled. {LISTER_FEE_NOTICE}</p>}
       {productsError ? <p className="notice notice-error" role="alert">Your products could not be loaded. Please refresh to try again.</p> : products?.length ? (
         <div className="product-list">
           <ListingStage products={products} publiclyAvailable={(await loadListerActivation(supabase, user.id)).ready} />

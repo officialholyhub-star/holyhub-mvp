@@ -14,8 +14,16 @@ import { variantLineKey } from "@/lib/product-variants";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { deliveryPostcode, NI_DELIVERY_MESSAGE } from "@/lib/delivery-territory";
+import { readDraft, writeDraft } from "@/lib/form-drafts";
 
-type BasketViewProps = { error?: string };
+type BasketViewProps = {
+  error?: string;
+  access: "paused" | "guest" | "confirm" | "unavailable" | "delivery";
+  owner?: string;
+  name?: string;
+};
+const deliveryFields = ["delivery_recipient_name", "delivery_address_line1", "delivery_address_line2", "delivery_city", "delivery_postcode"];
+
 async function loadAvailability(ids: string[]) {
   return createClient().from("products")
     .select("id, name, price, currency, stock_quantity, category_type, product_variants(id, size, stock_quantity), lister_storefronts(delivery_option, delivery_charge, delivery_country)")
@@ -45,13 +53,30 @@ function parseStoredBasket(value: string) {
   }
 }
 
-export function BasketView({ error }: BasketViewProps) {
+export function BasketView({ error, access, owner, name }: BasketViewProps) {
   const storedBasket = useSyncExternalStore(subscribeToBasket, readBasket, () => "[]");
   const items = useMemo(() => parseStoredBasket(storedBasket), [storedBasket]);
   const [availableProducts, setAvailableProducts] = useState<BasketProduct[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>();
-  const [postcode, setPostcode] = useState("");
+  const draftKey = owner && access === "delivery" ? `hh-delivery-${owner}` : null;
+  const [address, setAddress] = useState<Record<string, string>>({ delivery_recipient_name: name ?? "" });
+  const postcode = address.delivery_postcode ?? "";
+  useEffect(() => {
+    if (!draftKey) return;
+    const saved = readDraft(draftKey, 30 * 60 * 1000);
+    if (!saved) return;
+    const timer = window.setTimeout(() => {
+      setAddress(Object.fromEntries(deliveryFields.map(key => [key, saved[key]?.[0] ?? ""])));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [draftKey]);
+  function rememberDelivery(form: FormData) {
+    if (!draftKey) return;
+    const fields = deliveryFields.map(key => [key, String(form.get(key) ?? "")] as const);
+    setAddress(Object.fromEntries(fields));
+    writeDraft(draftKey, Object.fromEntries(fields.map(([key, value]) => [key, [value]])));
+  }
   const niPostcode = deliveryPostcode(postcode);
   const isNorthernIreland = niPostcode.territory === "ni";
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -142,7 +167,12 @@ export function BasketView({ error }: BasketViewProps) {
     if (updated) saveItems(items.map(entry => lineKey(entry) === lineKey(item) ? updated : entry));
   }
 
+  function changeDelivery(event: React.ChangeEvent<HTMLInputElement>) {
+    if (event.currentTarget.form) rememberDelivery(new FormData(event.currentTarget.form));
+  }
+
   async function checkout(formData: FormData) {
+    rememberDelivery(formData);
     if (isNorthernIreland) { setCheckoutError(NI_DELIVERY_MESSAGE); return; }
     if (!allSellerDetailsReady) {
       setCheckoutError("Seller details must be verified before checkout.");
@@ -174,7 +204,7 @@ export function BasketView({ error }: BasketViewProps) {
       <h1 className="page-title">Basket</h1>
       {storedBasket === "storage-unavailable" && <p role="alert" className="notice notice-error">Your basket could not be opened. Allow browser storage and refresh, or contact HolyHub.</p>}
       {error && <p className="notice notice-error">{error}</p>}
-      {checkoutError && <p className="notice notice-error">{checkoutError}</p>}
+      {checkoutError && <p role="alert" className="notice notice-error">{checkoutError}</p>}
       {items.length === 0 ? (
         <div className="card empty-state"><p>Your basket is empty.</p><Link className="button button-primary" href="/marketplace">Browse marketplace</Link></div>
       ) : (
@@ -212,18 +242,27 @@ export function BasketView({ error }: BasketViewProps) {
             <div className="meta-row"><span className="meta-label">Subtotal</span><strong>£{subtotal.toFixed(2)}</strong></div>
             <div className="meta-row"><span className="meta-label">Delivery</span><strong>{deliveryTotal > 0 ? `£${deliveryTotal.toFixed(2)}` : "Free"}</strong></div>
             <div className="meta-row"><span className="meta-label">Total</span><strong>£{total.toFixed(2)}</strong></div>
+            {access === "paused" ? <p role="status">Checkout is paused during the private pilot.</p>
+              : access === "unavailable" ? <p role="alert">We couldn’t verify your account. Refresh before continuing.</p>
+              : access === "guest" ? <div className="form">
+                <p>Your basket will be here when you return on this browser.</p>
+                <Link className="button button-primary" href="/auth/login?next=/basket">Sign in to continue</Link>
+                <Link className="button button-secondary" href="/auth/signup?next=/basket">Create an account</Link>
+              </div>
+              : access === "confirm" ? <Link className="button button-primary" href="/account/confirm-age?next=/basket">Confirm your age to continue</Link>
+              : <>
             <form action={checkout}>
               <input type="hidden" name="basket" value={basketPayload} />
               <fieldset className="form">
                 <legend>Delivery address</legend>
-                <p>Delivery to England, Scotland and Wales only.</p>
-                <label>Recipient name<input name="delivery_recipient_name" autoComplete="shipping name" required maxLength={200} /></label>
-                <label>Address line 1<input name="delivery_address_line1" autoComplete="shipping address-line1" required maxLength={200} /></label>
-                <label>Address line 2 (optional)<input name="delivery_address_line2" autoComplete="shipping address-line2" maxLength={200} /></label>
-                <label>Town/city<input name="delivery_city" autoComplete="shipping address-level2" required maxLength={200} /></label>
-                <label>Postcode<input name="delivery_postcode" autoComplete="shipping postal-code" required maxLength={12} value={postcode} onChange={event => setPostcode(event.target.value)} /></label>
+                <p>United Kingdom · England, Scotland and Wales only.</p>
+                <label>Recipient name<input name="delivery_recipient_name" value={address.delivery_recipient_name ?? ""} onChange={changeDelivery} autoComplete="shipping name" required maxLength={200} /></label>
+                <label>Address line 1<input name="delivery_address_line1" value={address.delivery_address_line1 ?? ""} onChange={changeDelivery} autoComplete="shipping address-line1" required maxLength={200} /></label>
+                <label>Address line 2 (optional)<input name="delivery_address_line2" value={address.delivery_address_line2 ?? ""} onChange={changeDelivery} autoComplete="shipping address-line2" maxLength={200} /></label>
+                <label>Town/city<input name="delivery_city" value={address.delivery_city ?? ""} onChange={changeDelivery} autoComplete="shipping address-level2" required maxLength={200} /></label>
+                <label>Postcode<input name="delivery_postcode" autoComplete="shipping postal-code" required maxLength={12} value={postcode} autoCapitalize="characters" onChange={changeDelivery} /></label>
                 <input type="hidden" name="delivery_country" value="GB" />
-                <p>Country: United Kingdom — England, Scotland and Wales</p>
+                <small>This tab can restore delivery details for 30 minutes after your last edit.</small>
               </fieldset>
               {isNorthernIreland && <div className="notice" role="status">
                 <p>{NI_DELIVERY_MESSAGE}</p><p>HolyHub is launching delivery to England, Scotland and Wales first.</p>
@@ -235,8 +274,9 @@ export function BasketView({ error }: BasketViewProps) {
               </label>
               <button className="button button-primary checkout-button" type="submit" disabled={checking || !allSellerDetailsReady || isNorthernIreland}>{checking ? "Checking basket…" : !allSellerDetailsReady ? "Checking seller details…" : "Proceed to secure checkout"}</button>
             </form>
-            <p><Link href="/shipping/northern-ireland">Request Northern Ireland shipping</Link></p>
+            {!isNorthernIreland && <p><Link href="/shipping/northern-ireland">Request Northern Ireland shipping</Link></p>}
             <p className="muted-small">Prices are rechecked securely before payment.</p>
+              </>}
           </aside>
         </div>
       )}

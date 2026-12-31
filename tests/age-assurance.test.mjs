@@ -119,6 +119,10 @@ test('already-confirmed accounts can safely retry without rewriting the timestam
   });
   const form = new FormData(); form.set('age_18_plus_confirmed', 'on');
   await assert.rejects(confirmAge(form), /REDIRECT:\/account$/);
+  form.set('next','/basket');
+  await assert.rejects(confirmAge(form), /REDIRECT:\/basket$/);
+  form.set('next','//attacker.invalid');
+  await assert.rejects(confirmAge(form), /REDIRECT:\/account$/);
 });
 
 test('rendered signup shows an unchecked required declaration before signup fields', () => {

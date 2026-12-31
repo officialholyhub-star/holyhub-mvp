@@ -2,6 +2,7 @@ import { requireRole } from "@/lib/auth/require-user";
 import { SELLER_LEGAL_FIELDS, type SellerLegalProfile } from "@/lib/seller-legal";
 import { SellerLegalFields } from "@/components/seller-legal-fields";
 import { saveSellerLegalProfile } from "@/app/lister/apply/actions";
+import { DraftForm } from "@/components/draft-form";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +26,11 @@ export default async function SellerLegalDetailsPage({ searchParams }: { searchP
       {!error && profile?.verification_status === "verified" && <p className="notice notice-success">Seller details verified. If you change them, they will need review again before customer sales can continue.</p>}
       {!error && profile?.verification_status === "pending" && <p className="notice notice-info">Seller details are waiting for HolyHub review.</p>}
       {!error && profile?.verification_status === "rejected" && <p className="notice notice-error">Changes needed. {profile.verification_note ?? "Please check your seller details and submit them again."}</p>}
-      {!error && <form className="form" action={saveSellerLegalProfile}>
+      {!error && <DraftForm draftKey={`hh-legal-${user.id}-${profile?.updated_at ?? "new"}`} className="form" action={saveSellerLegalProfile}>
         {params.onboarding === "1" && <input type="hidden" name="onboarding" value="1" />}
         <SellerLegalFields profile={profile} defaultEmail={user.email ?? ""} />
         <button className="button button-primary" type="submit">Save seller details</button>
-      </form>}
+      </DraftForm>}
       <Link className="button button-quiet form-back" href={params.onboarding === "1" ? "/lister/onboarding" : "/lister"}>{params.onboarding === "1" ? "Return to onboarding" : "Back to lister space"}</Link>
     </div>
   </section>;

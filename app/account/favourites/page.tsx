@@ -28,7 +28,10 @@ export default async function FavouritesPage() {
           <h1>Favourites</h1>
           <p className="lead">Products and brands you want to come back to.</p>
         </div>
-        <Link className="button button-primary" href="/marketplace">Explore Marketplace</Link>
+        <div className="row-actions">
+          <Link className="text-link" href="/account">Back to account</Link>
+          {products.length > 0 && <Link className="button button-primary" href="/marketplace">Explore Marketplace</Link>}
+        </div>
       </div>
 
       {error ? <p className="notice notice-error" role="alert">Your favourites could not be loaded. Please refresh to try again.</p> : products.length ? (

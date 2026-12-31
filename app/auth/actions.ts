@@ -61,6 +61,7 @@ export async function login(formData: FormData) {
 
 export async function signup(formData: FormData): Promise<{ error?: string; next?: string; userId?: string }> {
   if (INVITATION_ONLY) return { error: "Registration is disabled." };
+  const next = formData.get("next") === "/basket" ? "/basket" : "/account";
   const fullName = clean(formData.get("full_name"));
   const email = clean(formData.get("email")).toLowerCase();
   const password = raw(formData.get("password"));
@@ -84,7 +85,7 @@ export async function signup(formData: FormData): Promise<{ error?: string; next
     password,
     options: {
       data: { age_18_plus_confirmed: true, full_name: fullName },
-      emailRedirectTo: `${siteUrl}/auth/callback?next=/account`,
+      emailRedirectTo: `${siteUrl}/auth/callback?next=${next}`,
     },
   });
 
@@ -93,18 +94,21 @@ export async function signup(formData: FormData): Promise<{ error?: string; next
   }
 
   if (!data.session) {
-    return { next: "/auth/check-email" };
+    return { next: next === "/basket" ? "/auth/check-email?next=/basket" : "/auth/check-email" };
   }
 
   revalidatePath("/", "layout");
-  return { next: "/account", userId: data.user?.id };
+  return { next, userId: data.user?.id };
 }
 
 export async function resendSignupConfirmation(formData: FormData) {
+  const next = formData.get("next") === "/basket" ? "/basket" : "/account";
+  const checkEmail = (kind: "error" | "message", text: string) =>
+    messageUrl("/auth/check-email", kind, text) + (next === "/basket" ? "&next=/basket" : "");
   if (INVITATION_ONLY) redirect("/account");
   const email = clean(formData.get("email")).toLowerCase();
   if (!isValidEmail(email)) {
-    redirect(messageUrl("/auth/check-email", "error", "Enter a valid email address."));
+    redirect(checkEmail("error", "Enter a valid email address."));
   }
 
   const supabase = await createClient();
@@ -112,11 +116,11 @@ export async function resendSignupConfirmation(formData: FormData) {
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${siteUrl}/auth/callback?next=/account` },
+    options: { emailRedirectTo: `${siteUrl}/auth/callback?next=${next}` },
   });
 
-  if (error) redirect(messageUrl("/auth/check-email", "error", "We couldn’t request another email. Wait a minute and try again, or contact HolyHub if this continues."));
-  redirect(messageUrl("/auth/check-email", "message", "If that account still needs confirmation, we’ve requested a new email. Check your inbox and spam folder."));
+  if (error) redirect(checkEmail("error", "We couldn’t request another email. Wait a minute and try again, or contact HolyHub if this continues."));
+  redirect(checkEmail("message", "If that account still needs confirmation, we’ve requested a new email. Check your inbox and spam folder."));
 }
 
 export async function requestPasswordReset(formData: FormData) {

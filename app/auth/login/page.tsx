@@ -28,8 +28,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </form>
         <div className="form-footer">
           <Link className="text-link" href="/auth/forgot-password">Forgot password?</Link>
-          <Link className="text-link" href="/auth/check-email">Resend confirmation email</Link>
-          <Link className="text-link" href="/auth/signup">Create account</Link>
+          <Link className="text-link" href={params.next === "/basket" ? "/auth/check-email?next=/basket" : "/auth/check-email"}>Resend confirmation email</Link>
+          <Link className="text-link" href={params.next === "/basket" ? "/auth/signup?next=/basket" : "/auth/signup"}>Create account</Link>
         </div>
       </div>
     </section>

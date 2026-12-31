@@ -30,7 +30,7 @@ export async function updateSession(request: NextRequest) {
 
   if (!INVITATION_ONLY || await invited(supabase)) return response;
   if (request.method === "GET" && !request.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.redirect(new URL("/pilot-login", request.url));
+    return NextResponse.redirect(new URL(request.nextUrl.pathname === "/" ? "/pilot-login?notice=coming-soon" : "/pilot-login", request.url));
   }
   return new NextResponse(null, { status: 403 });
 }

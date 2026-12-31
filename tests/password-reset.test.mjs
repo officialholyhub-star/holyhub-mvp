@@ -135,3 +135,15 @@ test('existing login redirects and signup returns account destination for welcom
   Object.entries({ full_name: 'Alex', email: EMAIL, ...passwords, accept_terms: 'on', age_18_plus_confirmed: 'on' }).forEach(([key, value]) => data.set(key, value));
   assert.equal((await actions.signup(data)).next, '/account');
 });
+
+test('basket callback preserves checkout intent without issuing recovery proof', async () => {
+  for (const callbackError of [null, {code:'invalid_grant'}]) {
+    const { callback, calls } = setup({callbackError});
+    const url = new URL('http://localhost:3000/auth/callback?code=test&next=/basket');
+    const result = await callback.GET({url:url.href, nextUrl:url, headers:new Headers()});
+    const target = new URL(result.location);
+    assert.equal(target.pathname, callbackError ? '/auth/login' : '/basket');
+    if (callbackError) assert.equal(target.searchParams.get('next'), '/basket');
+    assert.ok(!calls.some(call => call[0] === 'cookie'));
+  }
+});

@@ -61,7 +61,7 @@ export default async function ListerOrdersPage({ searchParams }: { searchParams:
                   <div><dt>Products</dt><dd>{gbp.format(sellerOrder.product_subtotal / 100)}</dd></div>
                   <div><dt>Delivery paid by customer</dt><dd>+{gbp.format(sellerOrder.delivery_total / 100)}</dd></div>
                   <div><dt>Customer paid</dt><dd>{gbp.format(sellerOrder.total_amount / 100)}</dd></div>
-                  <div><dt>HolyHub commission (5%)</dt><dd>−{gbp.format(sellerOrder.holyhub_commission / 100)}</dd></div>
+                  <div><dt>HolyHub commission</dt><dd>−{gbp.format(sellerOrder.holyhub_commission / 100)}</dd></div>
                   <div><dt>Stripe processing</dt><dd>{sellerOrder.stripe_processing_fee === null ? "Pending" : `−${gbp.format(sellerOrder.stripe_processing_fee / 100)}`}</dd></div>
                   <div className={styles.payout}><dt>Your payout</dt><dd>{sellerOrder.seller_payout_amount === null ? "Pending" : gbp.format(sellerOrder.seller_payout_amount / 100)}</dd></div>
                 </dl>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { resendSignupConfirmation } from "@/app/auth/actions";
 
-export default async function CheckEmailPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
+export default async function CheckEmailPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; message?: string }> }) {
   const params = await searchParams;
   const isDevelopment = process.env.NODE_ENV === "development";
 
@@ -15,7 +15,7 @@ export default async function CheckEmailPage({ searchParams }: { searchParams: P
         <ol>
           <li>Open the email from HolyHub.</li>
           <li>Click the confirmation link.</li>
-          <li>Return to HolyHub and log in.</li>
+          <li>{params.next === "/basket" ? "Open the link in the same browser to return to your basket." : "Return to HolyHub and log in."}</li>
         </ol>
         {isDevelopment && (
           <p className="notice notice-info">
@@ -25,6 +25,7 @@ export default async function CheckEmailPage({ searchParams }: { searchParams: P
         {params.error && <p className="notice notice-error">{params.error}</p>}
         {params.message && <p className="notice notice-success">{params.message}</p>}
         <form className="confirmation-resend" action={resendSignupConfirmation}>
+          {params.next === "/basket" && <input type="hidden" name="next" value="/basket" />}
           <label htmlFor="confirmation_email">Didn&apos;t receive the email?</label>
           <div>
             <input id="confirmation_email" name="email" type="email" autoComplete="email" placeholder="Enter your email" required />
@@ -32,7 +33,7 @@ export default async function CheckEmailPage({ searchParams }: { searchParams: P
           </div>
         </form>
         <div className="button-row">
-          <Link className="button button-primary" href="/auth/login">Go to login</Link>
+          <Link className="button button-primary" href={params.next === "/basket" ? "/auth/login?next=/basket" : "/auth/login"}>Go to login</Link>
           <Link className="button button-quiet" href="/">Back to home</Link>
         </div>
         <p className="muted-small">No email? Check your spam or junk folder.</p>

@@ -34,6 +34,7 @@ function gateLabel(kind: "identity" | "dispatch" | "terms", gate: ActivationGate
 export function ListerSetupChecklist({
   shop,
   shopError,
+  missing = [],
   activation,
   products,
   catalogueError,
@@ -42,6 +43,7 @@ export function ListerSetupChecklist({
 }: {
   shop: { business_name: string } | null;
   shopError: boolean;
+  missing?: string[];
   activation: ListerActivation;
   products: ListingProgress[];
   catalogueError: boolean;
@@ -93,6 +95,8 @@ export function ListerSetupChecklist({
   const items: ChecklistItem[] = [
     shopError
       ? { title: "Shop profile", state: "pending", status: "Status unavailable", detail: "Refresh to check your shop details.", href: "/lister/storefront", action: "Open shop settings" }
+      : missing.length
+        ? { title: "Shop profile", state: "attention", status: "Details needed", detail: "Complete your " + missing.join(", ") + ".", href: "/lister/onboarding", action: "Finish shop profile" }
       : shop
         ? { title: "Shop profile", state: "complete", status: "Complete", detail: `${shop.business_name} is saved.`, href: "/lister/storefront", action: "View shop settings" }
         : { title: "Shop profile", state: "attention", status: "Not started", detail: "Add your shop details and delivery settings.", href: "/lister/onboarding", action: "Set up your shop" },

@@ -82,3 +82,15 @@ test("account does not show the removed optional questionnaire entry", async () 
   const { html } = await renderAccount();
   assert.doesNotMatch(html, /Personalise HolyHub|Edit preferences|account\/setup|finish your HolyHub setup/);
 });
+
+test("pilot account keeps profile access without offering blocked changes", async () => {
+  const { html } = await renderAccount({ pilot: true });
+  assert.match(html, /Save profile/);
+  assert.match(html, /alex@example.test/);
+  assert.doesNotMatch(html, /Change email|forgot-password/);
+  const actions = loadTypescript("app/account/actions.ts", {
+    "next/navigation": { redirect: path => { throw Error(path); } },
+    "next/cache": {}, "@/lib/auth/require-user": {},
+  });
+  await assert.rejects(actions.updateEmail(new FormData()), /^Error: \/account$/);
+});

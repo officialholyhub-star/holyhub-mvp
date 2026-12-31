@@ -1,3 +1,4 @@
+import { ClearDraft, DraftForm } from "@/components/draft-form";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/require-user";
 import { addressFields } from "@/lib/returns-address";
@@ -31,13 +32,16 @@ export default async function ReturnsAddressPage({ searchParams }: {
         <form action={saveReturnsAddress}>
           <button className="button button-secondary" name="destination" value="business">Use business address</button>
         </form>
-        <h2>Separate address {saved?.use_business === false && "· Current choice"}</h2>
-        <form className="form" action={saveReturnsAddress} autoComplete="off">
+        {params.saved && saved && <ClearDraft draftKey={`hh-returns-${user.id}`} />}
+        <details open={saved?.use_business === false || Boolean(params.invalid || params.failed)}>
+        <summary>Separate address {saved?.use_business === false && "· Current choice"}</summary>
+        <DraftForm draftKey={`hh-returns-${user.id}`} className="form" action={saveReturnsAddress} autoComplete="off">
           {addressFields.map(([key, label, limit]) => <label key={key}>{label}
             <input name={key} required={key !== "line2"} maxLength={limit} defaultValue={saved?.[key] ?? ""} />
           </label>)}
           <button className="button button-primary" name="destination" value="separate">Save separate address</button>
-        </form>
+        </DraftForm>
+        </details>
       </>}
     <Link href="/lister/onboarding">Return to setup</Link> · <Link href="/lister">Lister dashboard</Link>
   </div></section>;

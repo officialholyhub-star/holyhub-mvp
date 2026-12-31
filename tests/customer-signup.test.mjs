@@ -37,6 +37,9 @@ assert.match((await signup(form({ confirm_password: 'differentpassword' }))).err
 assert.match((await signup(form({ full_name: '' }))).error, /first name/);
 assert.match((await signup(form({ password: 'x'.repeat(129) }))).error, /128/);
 assert.equal((await signup(form())).next, '/account');
+assert.equal((await signup(form({next:'/basket'}))).next, '/basket');
+assert.equal((await signup(form({next:'//attacker.invalid'}))).next, '/account');
+await assert.rejects(login(form({next:'/basket'})), /REDIRECT:\/basket$/);
 assert.deepEqual(JSON.parse(JSON.stringify(payload.options.data)), { age_18_plus_confirmed: true, full_name: 'Alex' });
 await signup(form({ faith: 'sensitive-value', interests: 'sensitive-value', marketing: 'on' }));
 assert.equal(JSON.stringify(payload).includes('sensitive-value'), false);
@@ -48,6 +51,10 @@ assert.equal(payload.options.emailRedirectTo, 'https://holyhub.test/auth/callbac
 assert.equal(JSON.stringify(payload).includes('private-'), false);
 assert.equal(confirmation.next, '/auth/check-email');
 assert.equal(confirmation.userId, undefined);
+assert.equal((await signup(form({next:'/basket'}))).next, '/auth/check-email?next=/basket');
+assert.equal(payload.options.emailRedirectTo, 'https://holyhub.test/auth/callback?next=/basket');
+await assert.rejects(resendSignupConfirmation(form({next:'/basket'})), /&next=\/basket$/);
+assert.equal(payload.options.emailRedirectTo, 'https://holyhub.test/auth/callback?next=/basket');
 response = { data: {}, error: { message: 'sensitive-provider-detail' } };
 assert.equal((await signup(form())).error.includes('sensitive-provider-detail'), false);
 await assert.rejects(login(form({ password: 'oldshort' })), /REDIRECT:\/account/);

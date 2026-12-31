@@ -1,3 +1,4 @@
+import { ClearDraft } from "@/components/draft-form";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/require-user";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -92,6 +93,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
 
   return (
     <section className="auth-wrap">
+      {confirmed && <ClearDraft draftKey={`hh-delivery-${user.id}`} />}
       <div className="card">
         <p className="eyebrow">HolyHub checkout</p>
         <h2>{title}</h2>

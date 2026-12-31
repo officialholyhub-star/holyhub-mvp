@@ -43,7 +43,7 @@ function fixture({ identity = { verification_status: 'verified' }, storefront = 
 const deps = {
   '@/lib/fulfilment-summary': { getSellerFulfilmentSummary: async () => null },
   '@/components/storefront-form': { StorefrontForm: () => null },
-  '@/components/draft-form': { ClearDraft: () => null },
+  '@/components/draft-form': { DraftForm: 'form', ClearDraft: () => null },
   './actions': { advanceOnboarding() {} },
 };
 test('loader treats RPC failure as unknown, not missing Terms or accepted', async () => {
@@ -135,4 +135,19 @@ test('saved storefront can be revisited with Back without losing activation guid
     '@/components/storefront-form': { StorefrontForm: () => React.createElement('p', null, 'EDIT EXISTING SHOP') },
   });
   assert.match(html, /EDIT EXISTING SHOP/); assert.match(html, /Activation requirements/);
+});
+
+test('registered office reuse still requires company registration and sends changes for review', async () => {
+  const { saveSellerLegalProfile, writes } = legalAction(null);
+  const input = form();
+  input.set('entity_type', 'limited_company');
+  input.set('office_same', 'on');
+  await assert.rejects(saveSellerLegalProfile(input), /registration%20number/);
+  assert.equal(writes.length, 0);
+  input.set('registration_number','12345678');
+  input.set('registration_jurisdiction','England and Wales');
+  await assert.rejects(saveSellerLegalProfile(input), /\/lister\/onboarding$/);
+  assert.equal(writes[0].registered_office_line1, legalInput.address_line1);
+  assert.equal(writes[0].registered_office_postcode, legalInput.postcode);
+  assert.equal(writes[0].verification_status, 'pending');
 });

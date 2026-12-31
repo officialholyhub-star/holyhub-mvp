@@ -14,7 +14,7 @@ function load(file, dependencies) {
   return exports;
 }
 
-export async function renderAccount({ roles = [{ role: "customer" }], application = null, storefront = null, fullName = "Alex Customer", params = {} } = {}) {
+export async function renderAccount({ pilot = false, roles = [{ role: "customer" }], application = null, storefront = null, fullName = "Alex Customer", params = {} } = {}) {
   const queries = [];
   const data = { profiles: { full_name: fullName, account_status: "active" }, user_roles: roles, lister_applications: application, lister_storefronts: storefront };
   const supabase = { from(table) {
@@ -37,6 +37,7 @@ export async function renderAccount({ roles = [{ role: "customer" }], applicatio
   });
   const { default: AccountPage } = load("app/account/page.tsx", {
     "@/components/draft-form": { DraftForm: "form", ClearDraft: () => null },
+    "@/lib/private-pilot": { PRIVATE_PILOT: pilot, INVITATION_ONLY: pilot },
     "./actions": actions,
     "@/lib/auth/require-user": { requireUser: async () => ({ supabase, user: { id: "account-user", email: "alex@example.test" } }) },
     "@/components/account-lister-brand": brand,

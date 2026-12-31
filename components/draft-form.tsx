@@ -11,6 +11,8 @@ export function DraftForm({ draftKey, children, ...props }: ComponentProps<"form
       if (control instanceof HTMLInputElement && ["hidden", "password", "file"].includes(control.type)) continue;
       const saved = values[control.name];
       if (!saved) continue;
+      const section = control.closest("details");
+      if (section && saved.some(Boolean)) section.open = true;
       if (control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type)) control.checked = saved.includes(control.value);
       else control.value = saved[0] ?? "";
     }

@@ -1,11 +1,12 @@
 "use server";
 
-import { PRIVATE_PILOT } from "@/lib/private-pilot";
+import { getListerApplication } from "@/lib/lister-applications";
+import { OTHER_APPLICATION_CATEGORY } from "@/lib/application-categories";
+import { shopVersion } from "@/lib/shop-setup";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/require-user";
-import { parsePrivateImageReference, PRIVATE_LOGO_BUCKET } from "@/lib/private-images";
 import { onboardingCookie } from "@/lib/lister-onboarding";
 import { applicationCategoryValue } from "@/lib/application-categories";
 import { dispatchValidationError } from "@/lib/dispatch-timeframe";
@@ -22,44 +23,13 @@ function parseDeliveryCharge(value: string) {
   return Number.isFinite(charge) && charge >= 0 ? charge : null;
 }
 
-function ownedListerLogoPath(imageUrl: string, userId: string) {
-  const privateAsset = parsePrivateImageReference(imageUrl);
-  if (privateAsset) return privateAsset.bucket === PRIVATE_LOGO_BUCKET && privateAsset.ownerId === userId
-    ? { bucket: PRIVATE_LOGO_BUCKET as string, path: privateAsset.path } : null;
-  try {
-    const image = new URL(imageUrl);
-    const origin = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (!origin || image.origin !== new URL(origin).origin) return null;
-    const prefix = "/storage/v1/object/public/lister-logos/" + userId + "/";
-    if (!image.pathname.startsWith(prefix)) return null;
-    const filename = decodeURIComponent(image.pathname.slice(prefix.length));
-    if (!filename || filename.includes("/") || filename.includes("\\") || filename === "." || filename === "..") return null;
-    return { bucket: "lister-logos", path: userId + "/" + filename };
-  } catch { return null; }
-}
-
-async function removeOwnedListerLogo(
-  supabase: Awaited<ReturnType<typeof requireRole>>["supabase"],
-  imageUrl: string,
-  userId: string,
-) {
-  const owned = ownedListerLogoPath(imageUrl, userId);
-  if (!owned || owned.bucket !== PRIVATE_LOGO_BUCKET) return;
-  try {
-    const { error } = await supabase.storage.from(owned.bucket).remove([owned.path]);
-    if (error) console.error("Lister logo cleanup failed", { code: error.name, message: error.message });
-  } catch (error) {
-    console.error("Lister logo cleanup failed", error);
-  }
-}
-
 export async function saveStorefront(
   _previousState: StorefrontFormState,
   formData: FormData,
 ): Promise<StorefrontFormState> {
   const businessName = clean(formData.get("business_name"));
   const description = clean(formData.get("description"));
-  const categoryType = applicationCategoryValue(
+  let categoryType = applicationCategoryValue(
     clean(formData.get("category_type")),
     clean(formData.get("suggested_category")),
   );
@@ -73,6 +43,17 @@ export async function saveStorefront(
   const dispatchError = dispatchValidationError(dispatchWindow, dispatchCustomTimeframe);
   const { supabase, user } = await requireRole("lister");
 
+  const rawCategory = clean(formData.get("category_type"));
+  if (!categoryType && rawCategory && rawCategory !== OTHER_APPLICATION_CATEGORY) {
+    const existing = await supabase.from("lister_storefronts").select("category_type").eq("user_id", user.id).maybeSingle();
+    if (existing.error) return { error: "Refresh to check your saved category." };
+    let previous = existing.data?.category_type?.trim();
+    if (!previous) {
+      const { application } = await getListerApplication(supabase, user.id);
+      if (application?.status === "approved") previous = application.category_type.trim();
+    }
+    categoryType = applicationCategoryValue(rawCategory, "", previous);
+  }
   if (dispatchError) return { error: dispatchError };
   if (
     !businessName || businessName.length > 150
@@ -80,72 +61,38 @@ export async function saveStorefront(
     || !categoryType || categoryType.length > 100
     || websiteUrl.length > 500 || instagramUrl.length > 500
     || !isValidHttpUrl(websiteUrl) || !isValidHttpUrl(instagramUrl)
+    || (formData.get("delivery_mode") === "flat" && !deliveryCharge)
     || deliveryCharge === null || !deliveryChargeValue || logoUrl.length > 500
   ) {
     return { error: "Complete the storefront and delivery settings with valid values." };
   }
 
-  const { data: existingStorefront, error: lookupError } = await supabase
-    .from("lister_storefronts")
-    .select("user_id, logo_url")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (lookupError) {
-    console.error("Lister storefront lookup failed", {
-      code: lookupError.code,
-      message: lookupError.message,
-      details: lookupError.details,
-      hint: lookupError.hint,
-    });
-    return { error: "We couldn't load your shop. Please refresh before trying again." };
+  const version = shopVersion(formData);
+  if (!version) return { error: "Refresh to load your current shop before saving." };
+  const saveResult = await supabase.rpc("save_shop", {
+    ...version,
+    p_final: true,
+    p_onboarding: formData.get("onboarding") === "1",
+    p_fields: {
+      business_name: businessName, description, category_type: categoryType,
+      website_url: websiteUrl, instagram_url: instagramUrl, logo_url: logoUrl,
+      delivery_charge: deliveryChargeValue, dispatch_window: dispatchWindow,
+      dispatch_custom_timeframe: dispatchCustomTimeframe,
+    },
+  });
+  if (saveResult.error?.code === "40001") {
+    return { error: "Your shop changed on another device. Copy your edits before refreshing to compare the saved version." };
   }
-
-  const logoIsAllowed = !logoUrl
-    || logoUrl === existingStorefront?.logo_url
-    || ownedListerLogoPath(logoUrl, user.id) !== null;
-  if (!logoIsAllowed) return { error: "Choose a logo uploaded to your storefront." };
-
-  const storefrontValues = {
-    business_name: businessName,
-    description,
-    category_type: categoryType,
-    website_url: websiteUrl || null,
-    instagram_url: instagramUrl || null,
-    logo_url: logoUrl || null,
-    delivery_option: deliveryCharge === 0 ? "free" : "flat",
-    delivery_charge: deliveryCharge,
-    delivery_country: "GB",
-    dispatch_window: dispatchWindow,
-    dispatch_custom_timeframe: dispatchWindow === "working-days" || dispatchWindow === "made-to-order" ? dispatchCustomTimeframe : null,
-    updated_at: new Date().toISOString(),
-  };
-
-  const saveResult = existingStorefront
-    ? await supabase.from("lister_storefronts").update(storefrontValues).eq("user_id", user.id).select("user_id").maybeSingle()
-    : await supabase.from("lister_storefronts").insert({ ...storefrontValues, user_id: user.id }).select("user_id").maybeSingle();
-
-  if (saveResult.error || !saveResult.data) {
-    console.error("Lister storefront save failed", {
-      code: saveResult.error?.code,
-      message: saveResult.error?.message,
-      details: saveResult.error?.details,
-      hint: saveResult.error?.hint,
-    });
+  if (saveResult.error || saveResult.data !== version.p_revision + 1) {
     return { error: "We couldn't confirm your shop was saved. Your entered details are still here. Refresh to check the latest settings before trying again." };
   }
 
-  if (existingStorefront?.logo_url && existingStorefront.logo_url !== logoUrl) {
-    if (!PRIVATE_PILOT) await removeOwnedListerLogo(supabase, existingStorefront.logo_url, user.id);
-  }
-
+  revalidatePath("/lister");
   revalidatePath("/lister/storefront");
   revalidatePath("/marketplace");
   revalidatePath(`/lister/storefront/${user.id}`);
   revalidatePath("/account");
   if (formData.get("onboarding") === "1") {
-    const progress = await supabase.from("lister_progress").upsert({ user_id: user.id, step: 3 });
-    if (progress.error) redirect("/lister?error=Shop%20saved.%20Could%20not%20save%20setup%20position.");
     (await cookies()).set(onboardingCookie(user.id), "3:later", {
       httpOnly: true,
       sameSite: "lax",

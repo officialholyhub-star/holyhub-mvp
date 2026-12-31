@@ -7,7 +7,7 @@ import { signup } from "@/app/auth/actions";
 import { PasswordInput } from "@/components/password-input";
 import styles from "./customer-onboarding.module.css";
 
-export function CustomerOnboarding({ error }: { error?: string }) {
+export function CustomerOnboarding({ error, basket }: { error?: string; basket?: boolean }) {
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [fields, setFields] = useState({ full_name: "", email: "", password: "", confirm_password: "", accept_terms: false, marketing: false });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -48,6 +48,7 @@ export function CustomerOnboarding({ error }: { error?: string }) {
         <form className="form" onSubmit={event => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
+          if (basket) formData.set("next", "/basket");
           startTransition(() => formAction(formData));
         }}>
           <input type="hidden" name="age_18_plus_confirmed" value={ageConfirmed ? "on" : ""} />
@@ -62,7 +63,7 @@ export function CustomerOnboarding({ error }: { error?: string }) {
           <div className={styles.actions}><button className="button button-primary" type="submit" disabled={pending}>{pending ? "Creating your account…" : "Create account"}</button></div>
         </form>
       </div>
-      <div className="form-footer"><span>Already have an account?</span><Link className="text-link" href="/auth/login">Sign in</Link></div>
+      <div className="form-footer"><span>Already have an account?</span><Link className="text-link" href={basket ? "/auth/login?next=/basket" : "/auth/login"}>Sign in</Link></div>
     </div>
   </section>;
 }

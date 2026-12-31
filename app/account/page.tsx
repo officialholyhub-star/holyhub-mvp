@@ -1,3 +1,4 @@
+import { INVITATION_ONLY, PRIVATE_PILOT } from "@/lib/private-pilot";
 import { DraftForm, ClearDraft } from "@/components/draft-form";
 import { updateEmail, updateProfile } from "./actions";
 import { requireUser } from "@/lib/auth/require-user";
@@ -93,6 +94,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
         <section className={styles.settingsForm} aria-labelledby="email-heading">
           <h3 id="email-heading">Email</h3>
+          {PRIVATE_PILOT ? <p>{user.email} · Email changes are paused during the private pilot.</p> :
           <DraftForm draftKey={`hh-account-email-${user.id}`} className="form" action={updateEmail}>
             <div className="field">
               <label htmlFor="email">Email address</label>
@@ -100,7 +102,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </div>
             <button className="button button-quiet" type="submit">Change email</button>
             <p className="muted-small">Email changes may require confirmation.</p>
-          </DraftForm>
+          </DraftForm>}
         </section>
 
         <section className={styles.settingsForm} aria-labelledby="details-heading">
@@ -113,8 +115,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
         <section className={styles.settingsForm} aria-labelledby="password-heading">
           <h3 id="password-heading">Password</h3>
+          {INVITATION_ONLY ? <p>Password resets are paused during the private pilot.</p> : <>
           <p>Change your password securely.</p>
           <Link className="button button-quiet" href="/auth/forgot-password">Reset password</Link>
+          </>}
         </section>
         </div>
         <section className={styles.management} aria-labelledby="account-management-heading"><h3 id="account-management-heading">Account management</h3><p>Permanently close your HolyHub account. Personal account data will be deleted where possible; some records must be retained for order, payment or legal requirements. Deletion cannot be undone.</p><Link className="button button-secondary" href="/account/delete">Delete account</Link><p className="muted-small">Account closure is currently arranged by email. Your account stays active until deletion is completed.</p></section>

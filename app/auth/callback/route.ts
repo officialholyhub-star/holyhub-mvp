@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     url.searchParams.has("error_code") ||
     url.searchParams.has("error_description")
   ) {
-    return recoveryError(redirectOrigin, isRecovery);
+    return recoveryError(redirectOrigin, isRecovery, next);
   }
 
   if (code || (tokenHash && type === "recovery")) {
@@ -39,13 +39,16 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return recoveryError(redirectOrigin, isRecovery);
+  return recoveryError(redirectOrigin, isRecovery, next);
 }
 
-function recoveryError(origin: string, isRecovery: boolean) {
+function recoveryError(origin: string, isRecovery: boolean, next: string) {
   const path = isRecovery ? "/auth/forgot-password" : "/auth/login";
   const message = isRecovery ? INVALID_RECOVERY_LINK : INVALID_SIGN_IN_LINK;
-  const response = NextResponse.redirect(new URL(`${path}?error=${encodeURIComponent(message)}`, origin));
+  const destination = new URL(path, origin);
+  destination.searchParams.set("error", message);
+  if (next === "/basket") destination.searchParams.set("next", next);
+  const response = NextResponse.redirect(destination);
   if (isRecovery) response.cookies.set(RECOVERY_COOKIE, "", { path: "/auth", maxAge: 0 });
   return response;
 }

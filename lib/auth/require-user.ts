@@ -7,11 +7,12 @@ import { adminNextPath, getAdminMfaState, mfaPath } from "@/lib/auth/admin-mfa";
 
 export type AppRole = "customer" | "lister" | "admin";
 
-export async function requireUser(options: { allowUnconfirmed?: boolean } = {}) {
+export async function requireUser(options: { allowUnconfirmed?: boolean; returnToBasket?: boolean } = {}) {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
 
   if (error || !user) {
+    if (options.returnToBasket) redirect("/auth/login?next=/basket");
     const requestHeaders = await headers();
     let next = "/account";
     try {
@@ -33,7 +34,7 @@ export async function requireUser(options: { allowUnconfirmed?: boolean } = {}) 
     redirect("/auth/blocked");
   }
 
-  if (!options.allowUnconfirmed && !hasAdultConfirmation(profile)) redirect("/account/confirm-age");
+  if (!options.allowUnconfirmed && !hasAdultConfirmation(profile)) redirect(options.returnToBasket ? "/account/confirm-age?next=/basket" : "/account/confirm-age");
 
   return { supabase, user };
 }

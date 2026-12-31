@@ -219,7 +219,9 @@ jobs:
               test -n "$RESTORE_DB_URL"
               client=(psql -X -w --dbname "$RESTORE_DB_URL") ;;
             runner)
-              client=(docker exec -i supabase_db_hh-rehearsal psql -X -w -U postgres -d postgres) ;;
+              # Only the disconnected, throwaway container can restore cluster roles.
+              test "$(docker inspect -f '{{len .NetworkSettings.Networks}}' supabase_db_hh-rehearsal)" = 0
+              client=(docker exec -i supabase_db_hh-rehearsal psql -X -w -U supabase_admin -d postgres) ;;
             *) exit 1 ;;
           esac
           if ! "${client[@]}" -Atqc 'select 1' >connect.log 2>&1; then
@@ -268,6 +270,10 @@ jobs:
           restore_stream() {
             for part in before roles schema replica data after; do
               printf '\\echo checkpoint-%s\n' "$part"
+              # Retain the application's normal schema owner and run data checks as postgres.
+              if [[ "$TARGET" == runner && "$part" == schema ]]; then
+                printf 'SET SESSION AUTHORIZATION postgres;\n'
+              fi
               cat "$part.sql" || return 1
               printf '\n'
             done

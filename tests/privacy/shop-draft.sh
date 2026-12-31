@@ -69,6 +69,44 @@ if wait "$loser"; then echo 'Unexpected competing save' >&2; exit 1; fi
 [[ $waiting == t ]] && grep -qx 4 "$tmp/winner" || exit 1
 grep -q 'Shop changed' "$tmp/loser"
 echo 'PASS concurrent final waited for the draft writer and rejected the stale revision'
+# Open fresh connections without browser state. The committed database, not
+# the original session, must contain the work and the private photo reference.
+other=$(db -c "select user_id from lister_progress where user_id<>'$actor'")
+[[ "$other" =~ ^[a-f0-9-]{36}$ ]]
+db <<SQL
+$session
+select 1 / (exists(select from lister_progress where step=6 and shop_revision=4
+  and shop_draft->>'business_name'='Winner') and exists(
+  select from product_working_drafts d join storage.objects o
+    on d.images[1]='/api/private-images/'||o.bucket_id||'/'||o.name
+  where d.fields->>'name'='Revised' and d.revision=2 and o.owner_id=auth.uid()::text))::int;
+SQL
+db <<SQL
+set role authenticated;
+set request.jwt.claim.sub='$other';
+select 1 / (pilot_invited() and exists(select from lister_storefronts where user_id=auth.uid())
+  and not exists(select from lister_progress where user_id<>'$other')
+  and not exists(select from product_working_drafts where user_id<>'$other')
+  and not exists(select from storage.objects where owner_id='$actor'))::int;
+SQL
+echo 'PASS separate sessions resume committed drafts and deny the other seller access'
+db -f docs/pilot-retention-review.sql >/dev/null
+db <<SQL
+begin;
+$session
+select request_account_closure() as ticket \gset
+select 1 / (request_account_closure()=:'ticket' and pilot_invited())::int;
+reset role;
+select private.close_reviewed_account(:'ticket','TEST_CLOSURE');
+select 1 / (exists(select from private.closure_requests where id=:'ticket' and erase_due_at is not null)
+ and not exists(select from lister_returns_addresses where user_id='$actor')
+ and exists(select from product_working_drafts where user_id='$actor'))::int;
+set role authenticated;
+select 1 / (not pilot_invited() and not exists(table lister_progress)
+ and not exists(table product_working_drafts) and not exists(table storage.objects))::int;
+rollback;
+SQL
+echo 'PASS single closure ticket, reviewed closure denies access, no silent file or draft erasure'
 if db -f docs/shop-draft-rollback.sql >"$tmp/refusal" 2>&1; then exit 1; fi
 grep -q 'Close PR14 pilot' "$tmp/refusal"
 echo 'PASS rollback refused while admission open'

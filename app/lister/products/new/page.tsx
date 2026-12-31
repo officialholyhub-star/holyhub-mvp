@@ -17,7 +17,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
   return (
     <section className={guided ? styles.productShell : "auth-wrap"}>
       {storefront ? (
-        <ProductForm working={draft?.data ?? undefined} action={createProduct} userId={user.id} error={params.error} guided={guided} deliveryCharge={storefront.delivery_charge}>
+        <ProductForm key={`${user.id}:${draft?.data?.id ?? "new"}`} working={draft?.data ?? undefined} action={createProduct} userId={user.id} error={params.error} guided={guided} deliveryCharge={storefront.delivery_charge}>
           {guided ? <><Link className="button button-quiet" href="/lister">Back to lister space</Link><Link href="/lister/products">View saved drafts</Link></> : <Link className="button button-quiet form-back" href="/lister/products">Back to products</Link>}
         </ProductForm>
       ) : (

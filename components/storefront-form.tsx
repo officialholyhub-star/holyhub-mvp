@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { shopDraft } from "@/lib/shop-setup";
+import { readDraft, writeDraft } from "@/lib/form-drafts";
 import { isProductCategory, PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { OTHER_APPLICATION_CATEGORY, SUGGESTED_CATEGORY_PREFIX, MAX_SUGGESTED_CATEGORY_LENGTH } from "@/lib/application-categories";
 import { DISPATCH_WINDOW_LABELS, dispatchTerms, isLegacyDispatchWindow } from "@/lib/dispatch-timeframe";
@@ -60,7 +61,9 @@ export function StorefrontForm({ action, userId, storefront, onboarding = false,
       const review = staleDraft && savedDraft ? [savedDraft] : [];
       let draft = staleDraft ? {} : savedDraft ?? {};
       try {
-        const local = JSON.parse(sessionStorage.getItem(`hh-shop-draft-${userId}`) || "null");
+        const key = `hh-shop-draft-${userId}`;
+        const saved = readDraft(key);
+        const local = saved && Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, v[0]]));
         if (local && typeof local === "object") {
           const fields = shopDraft(local, userId, storefront?.logo_url);
           if (local.shop_revision === String(revision) && local.shop_updated_at === (updatedAt ?? "")) {
@@ -90,7 +93,13 @@ export function StorefrontForm({ action, userId, storefront, onboarding = false,
   }, [userId, savedDraft, staleDraft, revision, updatedAt, storefront?.logo_url]);
   function keepDraft() {
     if (!formRef.current) return;
-    try { sessionStorage.setItem(`hh-shop-draft-${userId}`, JSON.stringify(Object.fromEntries(new FormData(formRef.current)))); } catch { /* Keep the form usable without storage. */ }
+    const data = new FormData(formRef.current);
+    const fields = shopDraft(Object.fromEntries(data), userId, storefront?.logo_url);
+    writeDraft(`hh-shop-draft-${userId}`, {
+      ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, [value]])),
+      shop_revision: [String(data.get("shop_revision") ?? "")],
+      shop_updated_at: [String(data.get("shop_updated_at") ?? "")],
+    });
   }
   const previewDispatch = dispatchTerms(dispatchWindow, dispatchCustom)
     ?? (dispatchWindow === "working-days" ? "Choose your number of working days"

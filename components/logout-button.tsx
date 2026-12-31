@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { clearTabDrafts } from "@/lib/form-drafts";
 import { createClient } from "@/lib/supabase/client";
 
 export function LogoutButton() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,8 +17,8 @@ export function LogoutButton() {
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) throw signOutError;
 
-      router.replace("/");
-      router.refresh();
+      clearTabDrafts();
+      window.location.replace("/");
     } catch {
       setError("Unable to log out. Please try again.");
       setPending(false);

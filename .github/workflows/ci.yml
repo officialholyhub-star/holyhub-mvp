@@ -77,3 +77,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Check coming-soon page, private routes and trading restrictions
+        run: node scripts/check-two-lister-build.mjs

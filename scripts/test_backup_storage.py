@@ -38,6 +38,32 @@ class TestStorageBackup(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Wrong file size'):
             backup.pack(self.path, lambda: self.inventory, lambda _: b'x')
 
+    def test_refund_bucket_is_required_and_private(self):
+        bucket = next(b for b in self.inventory['buckets'] if b['id'] == 'refund-evidence')
+        bucket['public'] = True
+        with self.assertRaisesRegex(ValueError, 'bucket configuration'):
+            backup.pack(self.path, lambda: self.inventory, self.fail)
+        self.inventory['buckets'].remove(bucket)
+        with self.assertRaisesRegex(ValueError, 'bucket configuration'):
+            backup.pack(self.path, lambda: self.inventory, self.fail)
+
+    @patch.dict(os.environ, {'GITHUB_ACTIONS': 'true'}, clear=True)
+    def test_private_files_never_downloaded_to_public_workflow(self):
+        for bucket in ['lister-logos-private', 'product-images-private', 'refund-evidence']:
+            self.inventory['objects'] = [dict(key=bucket + '/fixture/file.webp', bytes=4)]
+            for visibility in ['', 'public', 'internal']:
+                os.environ['REPOSITORY_VISIBILITY'] = visibility
+                with self.assertRaisesRegex(ValueError, 'private backup destination'):
+                    backup.pack(self.path, lambda: self.inventory, self.fail)
+                self.assertFalse(self.path.exists())
+
+    @patch.dict(os.environ, {'GITHUB_ACTIONS':'true', 'REPOSITORY_VISIBILITY':'private'}, clear=True)
+    def test_private_destination_verifies_private_files(self):
+        self.inventory['objects'].append(dict(key='refund-evidence/fixture/file.webp', bytes=4))
+        manifest = backup.pack(self.path, lambda: self.inventory, lambda _: b'data')
+        backup.verify(self.path, manifest)
+        self.assertEqual(len(manifest), 2)
+
     @patch.dict(os.environ, {}, clear=True)
     def test_private_without_authorization(self):
         with self.assertRaisesRegex(ValueError, 'Private files'):

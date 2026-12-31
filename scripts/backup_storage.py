@@ -15,7 +15,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 PROJECT = 'ueqwzpuiuidihzhtbmvo'
 ORIGIN = f'https://{PROJECT}.supabase.co/storage/v1/object/'
 PUBLIC = {'product-images', 'lister-logos'}
-EXPECTED = PUBLIC | {'product-images-private', 'lister-logos-private'}
+EXPECTED = PUBLIC | {'product-images-private', 'lister-logos-private', 'refund-evidence'}
 SQL = """
 select json_build_object(
   'buckets', (select json_agg(json_build_object('id',id,'public',public,
@@ -92,6 +92,9 @@ def pack(path, read_inventory=inventory, read_file=fetch):
     buckets = {b['id']: b['public'] for b in before['buckets']}
     check(buckets == {b: b in PUBLIC for b in EXPECTED}, 'Unexpected bucket configuration')
     check(before['objects'], 'Refusing to certify an empty snapshot')
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('REPOSITORY_VISIBILITY') != 'private':
+        check(all(item['key'].split('/', 1)[0] in PUBLIC for item in before['objects']),
+              'Private objects need a private backup destination')
     seen = set()
     manifest = []
     with tarfile.open(path,'x:gz') as archive:
@@ -151,6 +154,7 @@ if __name__ == '__main__':
         reason = str(exc) if type(exc) is ValueError and str(exc) in {
             'Private files need authorized read access','Unexpected backup source',
             'Unexpected bucket configuration','Files changed during backup',
-            'Refusing to certify an empty snapshot','File type mismatch','File length mismatch'
+            'Refusing to certify an empty snapshot','File type mismatch','File length mismatch',
+            'Private objects need a private backup destination'
         } else type(exc).__name__
         sys.exit('Storage backup failed safely: ' + reason)

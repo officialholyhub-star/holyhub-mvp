@@ -233,6 +233,20 @@ jobs:
             exit 1
           fi
           echo 'Test target connected.'
+          if [[ "$TARGET" == runner ]]; then
+            # Compare managed columns using schema metadata only. Never print COPY data.
+            "${client[@]}" -Atqc "select table_schema||'.'||table_name||'.'||column_name from information_schema.columns where table_schema in ('auth','storage','vault')" >managed.txt
+            python3 - <<'PY'
+          import pathlib,re
+          target=set(pathlib.Path('managed.txt').read_text().splitlines())
+          for line in pathlib.Path('data.sql').open():
+              m=re.fullmatch(r'COPY ((?:auth|storage|vault)\.[a-z_0-9]+) \(([a-z_0-9, ]+)\) FROM stdin;',line.strip().replace('"',''))
+              if not m: continue
+              for col in m[2].split(', '):
+                  key=m[1]+'.'+col
+                  if key not in target: print('Missing managed column:',key)
+          PY
+          fi
           cat >before.sql <<'SQL'
           begin;
           set local statement_timeout='90s';
@@ -287,6 +301,8 @@ jobs:
           marks = re.findall(r'^checkpoint-(before|roles|schema|replica|data|after)$', pathlib.Path('result.log').read_text(), re.M)
           if marks: print('Failed phase:', marks[-1])
           errors=pathlib.Path('errors.log').read_text()
+          if code:=re.search(r'42703:  column "([a-z_0-9]+)" of relation "([a-z_0-9]+)" does not exist',errors):
+              print('Missing column:',code[2],code[1])
           # Return only a fixed vocabulary, never a SQL statement or customer value.
           for name in ['session_replication_role', 'auth', 'storage', 'public', 'supabase_admin', 'supabase_auth_admin', 'supabase_storage_admin', 'postgres', 'pgsodium', 'extensions', 'vault', 'users', 'objects', 'buckets', 'schema_migrations', 'event trigger', 'database', 'publication']:
               if re.search(r'\b'+name+r'\b',errors): print('Related component:',name)

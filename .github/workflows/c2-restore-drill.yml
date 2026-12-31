@@ -176,8 +176,8 @@ jobs:
         if: inputs.target == 'runner'
         shell: bash
         env:
-          SUPABASE_CLI_VERSION: '2.122.0'
-          SUPABASE_CLI_DEB_SHA256: '119a0f7123f381846f80cf3c4efe96cffb943db55b747177c411f2ac705a5942'
+          SUPABASE_CLI_VERSION: '3.8.0'
+          SUPABASE_CLI_DEB_SHA256: '6369e8858e1f05838fa44ea7304a4d20b6b8ffaa26f2d6a2e66945950456312d'
         run: |
           set -euo pipefail
           umask 077
@@ -186,7 +186,7 @@ jobs:
           arch="$(dpkg --print-architecture)"
           case "$arch" in
             amd64) ;;
-            arm64) SUPABASE_CLI_DEB_SHA256='b9e20cf836721c47617a2e03ffd55370477d34f14b2bfa8e7442afe4f6ea7f4c' ;;
+            arm64) SUPABASE_CLI_DEB_SHA256='b7b07ddc42a8c72c078ad64f3f44f0f8d12c35eab7936675113d6e5065fe61e3' ;;
             *) exit 1 ;;
           esac
           deb="supabase_${SUPABASE_CLI_VERSION}_linux_${arch}.deb"

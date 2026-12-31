@@ -265,13 +265,25 @@ jobs:
           SQL
           # Use an isolated log. psql input, notices and error details can contain personal data.
           printf 'set session_replication_role = replica;\n' > replica.sql
-          if ! cat before.sql roles.sql schema.sql replica.sql data.sql after.sql |
+          restore_stream() {
+            for part in before roles schema replica data after; do
+              printf '\\echo checkpoint-%s\n' "$part"
+              cat "$part.sql" || return 1
+              printf '\n'
+            done
+          }
+          if ! restore_stream |
             "${client[@]}" -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose >result.log 2>errors.log; then
             code="$(grep -Eo '(ERROR|FATAL):  [A-Z0-9]{5}:' errors.log | tail -1 || true)"
             echo "Restore or integrity check failed. ${code:-No SQLSTATE available.}"
           python3 - <<'PY'
-          import pathlib
+          import pathlib, re
+          marks = re.findall(r'^checkpoint-(before|roles|schema|replica|data|after)$', pathlib.Path('result.log').read_text(), re.M)
+          if marks: print('Failed phase:', marks[-1])
           errors=pathlib.Path('errors.log').read_text()
+          # Return only a fixed vocabulary, never a SQL statement or customer value.
+          for name in ['session_replication_role', 'auth', 'storage', 'public', 'supabase_admin', 'supabase_auth_admin', 'supabase_storage_admin', 'postgres', 'pgsodium', 'extensions', 'vault', 'users', 'objects', 'buckets', 'schema_migrations', 'event trigger', 'database', 'publication']:
+              if re.search(r'\b'+name+r'\b',errors): print('Related component:',name)
           for term in ['already exists','permission denied','duplicate key','does not exist','unrecognized configuration','not supported','invalid command','division by zero','violates foreign key','must be owner','schema mismatch','could not connect','not a valid']:
               if term in errors: print('Diagnostic class:',term)
           PY

@@ -16,6 +16,9 @@ for (const name of ['privacy','cookies','lister-terms']) {
   if (/business address to be added|pre-launch draft|\[insert /i.test(html)) issues.push(name+' still has draft or placeholder text');
   if (name==='lister-terms') {
     if (/uses a slot once it is submitted/i.test(html)) issues.push('Draft submission wording differs from approval-only usage');
+    const {LISTER_FEE_NOTICE} = load('lib/lister-fees.ts');
+    if (html.includes('£0.20 once') && LISTER_FEE_NOTICE.includes('£0.50 once')) issues.push('Draft extra listing fee differs from the pilot estimate');
+    if (html.includes('launch commission is 5%') && LISTER_FEE_NOTICE.includes('Standard commission is 10%')) issues.push('Check standard and founding commission with Alea');
     if (!version || !approvedListerTerms(version,digest,'/lister-terms')) issues.push('No matching approved version, path and rendered Lister Terms digest');
   }
 }

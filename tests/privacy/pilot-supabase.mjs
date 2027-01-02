@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { loadTypescript } from '../helpers/load-typescript.mjs';
+import { load } from '../helpers/render-progress.mjs';
 import { prepareLink } from '../../scripts/issue-pilot-link.mjs';
 
 function check(ok,label) {
@@ -74,6 +75,36 @@ async function applyAndApprove(a,operator) {
   check(await redirected(reviewListerApplication,{application_id:row.id,application_version:row.updated_at,
     decision:'approve',verification_note:'Synthetic operator test only'},'/admin/applications?message='),'reviewed application grants lister role');
 }
+async function autosave(a) {
+  const deps={'@/lib/supabase/server':{createClient:async()=>a.c}};
+  const {syncShop}=load('app/lister/onboarding/actions.ts',deps);
+  const {syncProduct}=load('app/lister/actions.ts',deps);
+  const shop=new FormData();
+  shop.set('business_name',a.name);
+  shop.set('shop_revision','0');
+  shop.set('shop_updated_at','');
+  shop.set('logo_url',a.files[1].ref);
+  check((await syncShop(shop))?.revision===1,'shop autosave with private logo');
+  const product=new FormData();
+  product.set('gallery_present','1');
+  product.set('image_urls',a.files[0].ref);
+  product.set('draft_step','2');
+  product.set('name',a.name);
+  product.set('price','25');
+  const first=await syncProduct(product);
+  check(first?.revision===1,'first product autosave');
+  product.set('working_id',first.id);
+  product.set('working_version','1');
+  product.set('stock_quantity','7');
+  check((await syncProduct(product))?.revision===2 && await syncProduct(product)===null,'product autosave updates once and refuses stale revision');
+}
+async function privateFile(c,bucket,path) {
+  const [owner,filename]=path.split('/');
+  const {GET}=loadTypescript('app/api/private-images/[bucket]/[owner]/[filename]/route.ts',{
+    '@/lib/supabase/server':{createClient:async()=>c},
+  });
+  return GET(null,{params:Promise.resolve({bucket,owner,filename})});
+}
 async function verify(){
   const uninvited = await client().auth.signUp({email:'guest@example.com',password:secret(),options:{data:{age_18_plus_confirmed:true}}});
   check(uninvited.error?.code==='signup_disabled','provider refuses public signup');
@@ -99,12 +130,13 @@ async function verify(){
       a.files.push({bucket,path,ref:'/api/private-images/'+bucket+'/'+path});
     }
     const params={p_revision:0,p_updated_at:null,p_fields:{business_name:a.name},p_final:false,p_onboarding:true};
-    check(data(await a.c.rpc('save_shop',params),'save shop draft')===1,'first shop draft');
-    data(await a.c.from('product_working_drafts').insert({user_id:a.id,fields:{name:a.name},images:[a.files[0].ref]}),'product draft');
+    await autosave(a);
     const {c:second}=await login(a);
-    check(data(await second.from('lister_progress').select('shop_draft').single(),'resume shop').shop_draft.business_name===a.name,'separate session resumes shop');
+    const shop=data(await second.from('lister_progress').select('shop_draft').single(),'resume shop').shop_draft;
+    check(shop.business_name===a.name && shop.logo_url===a.files[1].ref,'separate session resumes shop and logo');
     const draft=data(await second.from('product_working_drafts').select('fields,images').single(),'resume draft');
-    check(draft.fields.name===a.name && draft.images[0]===a.files[0].ref,'separate session resumes product and private photo reference');
+    check(draft.fields.name===a.name && draft.fields.price==='25' && draft.fields.stock_quantity==='7' &&
+      draft.fields.draft_step==='2' && draft.images[0]===a.files[0].ref,'separate session resumes product and private photo reference');
     const fields={business_name:a.name,description:'Fixture',category_type:'Books',dispatch_window:'1-2-working-days',delivery_charge:'0',logo_url:a.files[1].ref};
     data(await second.rpc('save_shop',{...params,p_revision:1,p_final:true,p_fields:fields}),'finish shop with logo');
     check((await a.c.rpc('save_shop',params)).error,'stale revision cannot overwrite shop');
@@ -114,6 +146,10 @@ async function verify(){
     for(const {bucket,path} of a.files) {
       const blob=data(await a.c.storage.from(bucket).download(path),'owner download '+bucket);
       check(image.equals(Buffer.from(await blob.arrayBuffer())),'owner bytes match '+bucket);
+      const viaSite=await privateFile(a.c,bucket,path);
+      check(viaSite.status===200 && viaSite.headers.get('cache-control').includes('no-store') &&
+        image.equals(Buffer.from(await viaSite.arrayBuffer())),'private route delivers owner bytes without caching');
+      check((await privateFile(other.c,bucket,path)).status===404,'private route denies copied URL');
       check((await other.c.storage.from(bucket).download(path)).error,'other seller denied '+bucket);
       check((await client().storage.from(bucket).download(path)).error,'anonymous denied '+bucket);
     }
@@ -121,7 +157,7 @@ async function verify(){
       check(!data(await other.c.from(table).select('user_id').eq('user_id',a.id),'isolation '+table).length,'other seller denied '+table);
     }
   }
-  check(db('select (select count(*) from public.listing_usage),(select count(*) from public.orders),(select count(*) from public.products where is_published)')==='0|0|0','no slot use, orders or published products');
+  check(db('select (select count(*) from public.listing_usage),(select count(*) from public.orders),(select count(*) from public.products where is_published),(select count(*) from public.payment_operations),(select count(*) from public.platform_payments)')==='0|0|0|0|0','no slot use, orders, payment records or published products');
   const [one,two]=accounts;
   const reset=issue('reset',one.email);
   const updated={email:one.email,password:secret()};

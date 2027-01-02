@@ -17,6 +17,7 @@ ${failed ? '<p role="alert">Access unavailable. Check your details or contact yo
 <p><label>Email <input required type="email" autocomplete="username" name="email" maxlength="254"></label></p>
 <p><label>Password <input required type="password" autocomplete="current-password" name="password" maxlength="128"></label></p>
 <button>Log in</button></form>
+<p>Forgot your password? Email <a href="mailto:official.holyhub@gmail.com?subject=HolyHub%20account%20help">HolyHub</a> from your invited address to request a private reset link. Never send your password.</p>
 <footer><p><a href="/pilot-login?notice=privacy">Privacy Notice</a> · <a href="/pilot-login?notice=cookies">Cookie &amp; Device Storage Notice</a></p></footer>
 </main></html>`, { headers, status: failed ? 403 : 200 });
 }

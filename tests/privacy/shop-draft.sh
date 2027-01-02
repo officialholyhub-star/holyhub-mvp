@@ -40,6 +40,7 @@ SQL
   cat tests/privacy/invitation.sql tests/privacy/continuity.sql
   echo 'commit;'
   echo '\i tests/privacy/shop-draft.sql'
+  echo '\i tests/privacy/registration.sql'
 } | db >"$tmp/setup"
 # The first transaction holds its lock until the second is observed waiting.
 actor=$(db -c "select user_id from lister_progress where step=6")

@@ -28,6 +28,10 @@ try {
   await check('/',307,'/pilot-login?notice=coming-soon');
   await check('/pilot-login?notice=coming-soon',200,/Coming soon/);
   await check('/pilot-login',200,/Invited lister sign-in/);
+  await check('/pilot-access',200,/Open the full private link/);
+  await check('/pilot-access',403,undefined,'POST');
+  await check('/auth/forgot-password',404);
+  await check('/auth/signup',404,undefined,'POST');
   await check('/pilot-login?notice=privacy',200,/Privacy Notice/);
   await check('/pilot-login?notice=cookies',200,/Cookie/);
   for (const path of ['/lister','/lister/onboarding','/lister/products/new','/marketplace','/admin','/account']) {

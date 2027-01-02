@@ -9,7 +9,7 @@ export async function proxy(request: NextRequest) {
   stagingConfig();
   let response: NextResponse;
   if (!INVITATION_ONLY) {
-    if (/^\/(?:checkout\b|admin\/payments\b|lister\/(?:orders|stripe-connect)\b|api\/stripe\b|pilot-login\b)/i.test(path)) return new NextResponse(null, { status: 404 });
+    if (/^\/(?:checkout\b|admin\/payments\b|lister\/(?:orders|stripe-connect)\b|api\/stripe\b|pilot-(?:login|access)\b)/i.test(path)) return new NextResponse(null, { status: 404 });
     return updateSession(request);
   }
   if (route === "login" && !request.headers.has("next-action")) {

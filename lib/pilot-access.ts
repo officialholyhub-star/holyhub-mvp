@@ -24,7 +24,7 @@ export async function invited(client: SupabaseClient) {
 }
 
 export function pilotRoute(path: string) {
-  if (path === "/pilot-login") return "login";
+  if (path === "/pilot-login" || path === "/pilot-access") return "login";
   if (/^\/(?:_next\/image|auth\/(?!mfa(?:\/|$))|checkout\b|admin\/payments\b|lister\/(?:orders|stripe-connect)\b|api\/stripe\b)/i.test(path)) return "disabled";
   return "private";
 }

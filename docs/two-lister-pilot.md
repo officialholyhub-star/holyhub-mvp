@@ -2,7 +2,16 @@
 
 **Review only. No permission to deploy, invite or edit the hosted database.** Start from Alea's revision `be77f6e` plus the reviewed integration changes. Use [the existing Netlify project](https://app.netlify.com/projects/bright-otter-98fa94/overview). Avoid creating a second marketplace.
 
-## Evidence for this review
+[Alea’s current checklist](../ALEA_FIRST_TWO.md) · [Private registration, recovery and shutdown](private-registration.md)
+
+## Current evidence
+
+- [Both jobs passed at 20e1639](https://github.com/officialholyhub-star/holyhub-mvp/actions/runs/53226668961). There were 463 application passes, zero failures and 113 skips. The build, lint, 23 guest HTTP checks and the isolated PostgreSQL checks passed, including expiry, revocation, interruption, session cutoff, closure and rollback.
+- [Disposable Supabase](https://github.com/officialholyhub-star/holyhub-mvp/actions/runs/53226668961/job/164829810370) exercised real local Auth, PostgREST and Storage with synthetic data. Both new sellers redeemed a single-use link under concurrent requests, applied, received approval and used the shop and product autosave actions. Fresh sessions saw saved fields, price, stock, step, logo and photo. Copied image routes and direct downloads denied the other seller. Reset rejected the old password and session and retained the draft. Revoked membership denied data and images. No orders, payment operations, payment records, published products or listing usage appeared. A managed Auth permission issue on the first shop save was fixed by restricting the shop writer to the current eligible seller.
+- The test injects the local Supabase client and reviewer identity. It does not test live Netlify routing, real inboxes, operator MFA, automatic browser event timing, physical devices or the hosted project's configuration. The [legal check](../scripts/check-pilot-legal.mjs) is intentionally separate and currently fails on the unapproved draft. Do not use passing CI to approve release.
+- [1 January database backup](https://github.com/officialholyhub-star/holyhub-mvp/actions/runs/53129575811) succeeded. The downloaded archive matched GitHub’s digest and the encrypted file matched its packaged checksum. This check did not decrypt or restore this snapshot. Confirm independent custody and separate private Storage coverage before change.
+
+## Earlier checks carried forward
 
 - [Application, shop draft and guest checks](https://github.com/officialholyhub-star/holyhub-mvp/actions/runs/53015132574) passed at commit `4aaed4e`. The build used synthetic configuration. There were 457 application passes, zero failures and 113 skips. Separate synthetic SQL checks include committed drafts read from a new session, two sellers, revocation, simultaneous saves and closure. All 19 signed-out route checks passed.
 - [Database regression and rollback checks](https://github.com/officialholyhub-star/holyhub-mvp/actions/runs/53014759214) passed at the earlier integration commit `ef3f041`, including 181 database checks and a synthetic restore. Do not add the suite counts together.
@@ -23,6 +32,7 @@ Have the reviewer compare the nine [baseline scripts](../tests/privacy/pending.t
 2. [Setup progress, working drafts, approval-only usage and trading holds](pilot-continuity.sql)
 3. [Invitation expiry, revocation, API restrictions and the closed gate](pilot-invitations.sql)
 4. [Shop revisions and protected shop saving](shop-draft-review.sql)
+5. [Private first registration, recovery and session limits](pilot-registration.sql)
 
 The [approval-only upgrade](approval-only-usage.sql) is for installations already using the earlier submission rule. Skip it on a new installation with this branch. Never re-seed or delete existing usage automatically. Preserve historical approvals, including archived and deleted items. Record each approved change in migration history. Test writer role ownership and restrictive policies on the actual host. Stop if a permission or ownership check fails.
 
@@ -30,13 +40,15 @@ Keep both pilot flags on. Never run the public admission release script to invit
 
 ## First sign-in and acceptance tests
 
-This version has password login for existing members. It does not have self-service invitation redemption. An invitation needs a verified Auth identity, a genuine adult declaration, an active profile, lister permission following review, and a finite membership tied to that same identity. A new account starts as a customer. Never enter declarations for people, send passwords by email or turn on general signup. If either business is new, agree and test a private first-account setup with the business controlling its own password before inviting them.
+Use [the operator procedure](private-registration.md) with two different, controlled inboxes. A new member confirms their age, chooses a password, signs in and applies through the existing customer account. Arrange an invited MFA administrator to review the application and private legal details. Never enter declarations for people, send passwords by email or turn on general signup.
 
 Use two synthetic identities in a controlled hosted environment first. Record only case labels, revision, date, outcome and follow-up, without private file URLs or personal details.
 
 | Test | Expected result |
 | --- | --- |
 | Signed out | The homepage opens Coming soon, both notices and sign-in work. Catalogue and private pages reveal no records. Signup and checkout remain unavailable. |
+| New users | Open an email link twice before use. Neither GET consumes it. Enter the invited address and choose a password. Verify wrong address, missing declaration, replay, expiry and withdrawal all fail. Confirm no lister permission before review. |
+| Recovery | Verify identity, issue to original inbox and change password once. Confirm the old password, existing sessions, refreshed sessions and reused link fail. Verify saved work and membership end stay unchanged. |
 | Business A | Save an unfinished shop, add a product and photo. Wait for saved confirmation. Resume on another device with no copied browser data. Check text, stock, price, gallery, step and revision. |
 | Business B | Repeat with different details. Verify neither user can see, change or download the other's shop draft, application, address, product or private file, including a copied URL. Verify direct Storage access separately. |
 | Two edits | Save on B's second device, then submit an older revision from the first. The later saved record survives. |

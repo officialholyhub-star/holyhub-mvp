@@ -11,12 +11,12 @@ curl -fsSL https://github.com/supabase/cli/releases/download/v3.8.0/supabase_3.8
 echo "6369e8858e1f05838fa44ea7304a4d20b6b8ffaa26f2d6a2e66945950456312d  cli.deb" | sha256sum -c --strict
 sudo dpkg -i cli.deb >install.log 2>&1
 supabase init >/dev/null
-sed -i 's/^enable_signup = true/enable_signup = false/' supabase/config.toml
+sed -i 's/"enable_signup": true/"enable_signup": false/;s/"enable_confirmations": false/"enable_confirmations": true/' supabase/config.jsonc
 trap 'cd "$tmp/hh-invite-test"; supabase stop --no-backup >/dev/null 2>&1 || true; rm -rf -- "$tmp"' EXIT
 if ! supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,mailpit,supavisor >start.log 2>&1; then
   echo 'Disposable Supabase could not start'; exit 1
 fi
-supabase status -o env >"$tmp/status" 2>/dev/null
+supabase status -o env --override-name auth.service_role_key=SERVICE_ROLE_KEY --override-name auth.anon_key=ANON_KEY >"$tmp/status" 2>/dev/null
 export HH_TEST_SERVICE="$(sed -n 's/^SERVICE_ROLE_KEY="\([^"]*\)"/\1/p' "$tmp/status")"
 export HH_TEST_ANON="$(sed -n 's/^ANON_KEY="\([^"]*\)"/\1/p' "$tmp/status")"
 [[ -n "$HH_TEST_SERVICE" && -n "$HH_TEST_ANON" ]]

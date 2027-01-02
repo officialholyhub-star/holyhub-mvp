@@ -44,11 +44,44 @@ async function login({email,password}){
   check(data(await c.rpc('pilot_invited'),'check invitation')===true,'authenticated invitation');
   return {c,id:user.id};
 }
+// Exercise the existing application and review actions. Inject the operator
+// identity here. The real administrator's MFA still needs a hosted test.
+async function applyAndApprove(a,operator) {
+  const dependencies={
+    'next/cache':{revalidatePath(){}},
+    'next/navigation':{redirect(url){throw new Error(url)}},
+    '@/lib/supabase/admin':{createAdminClient:()=>service},
+    '@/lib/auth/require-user':{
+      requireUser:async()=>({user:{id:a.id},supabase:a.c}),
+      requireRole:async role=>{if(role!=='admin') throw Error('FAILED operator');return {user:operator}},
+    },
+  };
+  const {submitListerApplication}=loadTypescript('app/lister/apply/actions.ts',dependencies);
+  const {reviewListerApplication}=loadTypescript('app/admin/applications/actions.ts',dependencies);
+  const redirected=async(action,values,prefix)=>{
+    const form=new FormData();
+    for(const [field,value] of Object.entries(values)) form.set(field,value);
+    try { await action(form); } catch(error) {return error.message.startsWith(prefix)}
+    return false;
+  };
+  check(await redirected(submitListerApplication,{
+    business_name:'Fixture '+a.name,contact_name:'Test',category_type:'Books',description:'Sample books',
+    email:a.email,contact_email:a.email,acknowledge_lister_terms_process:'on',legal_name:'Seller '+a.name,
+    entity_type:'sole_trader',address_line1:'Example '+a.name,city:'London',postcode:'E1 1AA',country:'GB',
+  },'/lister/apply?message='),'submit application and private legal details');
+  const row=data(await a.c.from('lister_applications').select('id,updated_at,status').eq('user_id',a.id).single(),'own application');
+  check(row.status==='pending','application awaits review');
+  check(await redirected(reviewListerApplication,{application_id:row.id,application_version:row.updated_at,
+    decision:'approve',verification_note:'Synthetic operator test only'},'/admin/applications?message='),'reviewed application grants lister role');
+}
 async function verify(){
   const uninvited = await client().auth.signUp({email:'guest@example.com',password:secret(),options:{data:{age_18_plus_confirmed:true}}});
   check(uninvited.error?.code==='signup_disabled','provider refuses public signup');
   check((await client().from('profiles').select('id')).error,'guest denied by API hook');
   db('update private.pilot_gate set enabled=true;');
+  const operator=data(await service.auth.admin.createUser({email:'operator@example.com',password:secret(),email_confirm:true,
+    user_metadata:{age_18_plus_confirmed:true}}),'synthetic operator').user;
+  db("insert into public.user_roles(user_id,role) values ('"+operator.id+"','admin');");
   for(const a of accounts) {
     const token=issue('join',a.email);
     const results=await Promise.all([redeem('join',token,a),redeem('join',token,a)]);
@@ -58,7 +91,7 @@ async function verify(){
     check(results.sort().join(',')==='200,403','concurrent redemption creates exactly one identity');
     Object.assign(a,await login(a));
     check(/^[a-f0-9-]{36}$/.test(a.id),'provider returned UUID');
-    db("insert into public.user_roles(user_id,role) values ('"+a.id+"','lister');");
+    await applyAndApprove(a,operator);
     a.files=[];
     for(const bucket of ['product-images-private','lister-logos-private']) {
       const path=a.id+'/tmp-'+randomUUID()+'.png';
@@ -84,7 +117,7 @@ async function verify(){
       check((await other.c.storage.from(bucket).download(path)).error,'other seller denied '+bucket);
       check((await client().storage.from(bucket).download(path)).error,'anonymous denied '+bucket);
     }
-    for(const table of ['product_working_drafts','lister_progress','lister_storefronts']){
+    for(const table of ['product_working_drafts','lister_progress','lister_storefronts','lister_applications','seller_legal_profiles']){
       check(!data(await other.c.from(table).select('user_id').eq('user_id',a.id),'isolation '+table).length,'other seller denied '+table);
     }
   }

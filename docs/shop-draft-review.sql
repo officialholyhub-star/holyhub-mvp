@@ -18,9 +18,9 @@ grant hh_shop_writer to current_user with inherit true, set true;
 grant usage on schema public,private to hh_shop_writer;
 -- Supabase owns auth. Expose only the current eligible actor, never profile rows.
 create function private.shop_actor() returns uuid
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
  select auth.uid() where private.account_active() and private.has_role('lister') and private.c13_adult_confirmed()
-$;
+$$;
 revoke all on function private.shop_actor() from public,anon,authenticated,service_role;
 grant execute on function private.shop_actor() to hh_shop_writer;
 -- account_active includes the invitation during the pilot and follows release/reclose.

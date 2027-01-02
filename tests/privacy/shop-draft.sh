@@ -92,6 +92,18 @@ select 1 / (pilot_invited() and exists(select from lister_storefronts where user
 SQL
 echo 'PASS separate sessions resume committed drafts and deny the other seller access'
 db -f docs/pilot-retention-review.sql >/dev/null
+{
+  sed '/^commit;$/d' docs/pilot-registration-stop.sql
+  cat <<'SQL'
+select 1/(not exists(select from private.pilot_gate where enabled)
+ and not exists(select from private.pilot_links where recipient is not null)
+ and not has_function_privilege('service_role','claim_pilot_link(text,text,text)','execute')
+ and not has_function_privilege('service_role','finish_pilot_link(text,uuid)','execute')
+ and exists(table product_working_drafts))::int;
+rollback;
+SQL
+} | db >/dev/null
+echo 'PASS registration containment closes admission and link RPCs without deleting progress'
 db <<SQL
 begin;
 $session

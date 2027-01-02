@@ -40,14 +40,12 @@ drop trigger promote_shop_logo on private.pilot_uploads;
 drop function private.promote_shop_logo();
 -- Keep pins for archived drafts. Never remove a PR14 image reservation.
 alter table private.pilot_uploads drop column draft_only;
-drop policy shop_writer_self on public.profiles;
-revoke select(id,account_status,age_18_plus_confirmed_at) on public.profiles from hh_shop_writer;
 drop policy shop_writer_owner on public.lister_progress;
 drop policy shop_writer_owner on public.lister_storefronts;
 drop function private.owns_shop_logo(text);
 revoke all privileges on public.lister_progress,public.lister_storefronts from hh_shop_writer;
-revoke execute on function auth.uid(),private.account_active(),private.has_role(public.app_role),private.c13_adult_confirmed() from hh_shop_writer;
-revoke usage on schema public,private,auth from hh_shop_writer;
+drop function private.shop_actor();
+revoke usage on schema public,private from hh_shop_writer;
 alter table public.lister_progress drop constraint shop_draft_fields,
   drop column shop_base, drop column shop_draft, drop column shop_revision;
 revoke insert(user_id,step) on public.lister_progress from authenticated;

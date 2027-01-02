@@ -8,7 +8,7 @@ export function checkPilot(env) {
       env.NEXT_PUBLIC_PILOT_PROJECT_REF !== env.PILOT_PROJECT_REF ||
       env.NEXT_PUBLIC_SUPABASE_URL !== `https://${env.PILOT_PROJECT_REF}.supabase.co` ||
       !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_") ||
-      Object.keys(env).some(key => env[key] && /^(?:NEXT_PUBLIC_)?(?:STRIPE_|SMTP_|RESEND_|SENDGRID_|POSTMARK_|SUPABASE_SERVICE_ROLE_KEY|DATABASE_URL|SUPABASE_DB_URL|GOOGLE_PLACES_API_KEY)/.test(key))) {
+      Object.keys(env).some(key => env[key] && /^(?:NEXT_PUBLIC_)?(?:PILOT_SERVICE_ROLE_KEY|STRIPE_|SMTP_|RESEND_|SENDGRID_|POSTMARK_|SUPABASE_SERVICE_ROLE_KEY|DATABASE_URL|SUPABASE_DB_URL|GOOGLE_PLACES_API_KEY)/.test(key))) {
     throw new Error("Unexpected pilot site, branch, credential or build context");
   }
 }

@@ -112,7 +112,7 @@ test('Netlify build guard refuses inherited secrets, wrong project and preview b
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',
   };
   checkPilot(env);
-  for (const patch of [{SITE_ID:'prod'},{CONTEXT:'deploy-preview'},{STRIPE_SECRET_KEY:'x'},{SMTP_HOST:'x'},
+  for (const patch of [{SITE_ID:'prod'},{CONTEXT:'deploy-preview'},{STRIPE_SECRET_KEY:'x'},{SMTP_HOST:'x'}, {PILOT_SERVICE_ROLE_KEY:'x'}, {NEXT_PUBLIC_PILOT_SERVICE_ROLE_KEY:'x'},
     {NEXT_PUBLIC_SUPABASE_URL:'https://other.supabase.co'},{SUPABASE_SERVICE_ROLE_KEY:'x'}]) {
     assert.throws(()=>checkPilot({...env,...patch}));
   }
@@ -149,7 +149,7 @@ test('public admission build keeps trading endpoints locked and normal server se
     'next/headers':{cookies:async()=>({})},
   };
   const {proxy}=loadTypescript('proxy.ts',deps);
-  for(const path of ['/checkout','/api/stripe/webhook','/lister/stripe-connect','/pilot-login']){
+  for(const path of ['/checkout','/api/stripe/webhook','/lister/stripe-connect','/pilot-login','/pilot-access']){
     assert.equal((await proxy(new NextRequest('https://example.com'+path))).status,404);
   }
   assert.equal((await proxy(new NextRequest('https://example.com/auth/signup'))).status,200);

@@ -15,18 +15,22 @@ end$$;
 -- Run as the same dedicated DDL principal in both directions.
 create role hh_shop_writer nologin noinherit nobypassrls;
 grant hh_shop_writer to current_user with inherit true, set true;
-grant usage on schema public,private,auth to hh_shop_writer;
-create policy shop_writer_self on public.profiles for select to hh_shop_writer using (id=auth.uid() and private.account_active());
-grant select(id,account_status,age_18_plus_confirmed_at) on public.profiles to hh_shop_writer;
-grant execute on function auth.uid(),private.account_active(),private.has_role(public.app_role),private.c13_adult_confirmed() to hh_shop_writer;
+grant usage on schema public,private to hh_shop_writer;
+-- Supabase owns auth. Expose only the current eligible actor, never profile rows.
+create function private.shop_actor() returns uuid
+language sql stable security definer set search_path='' as $
+ select auth.uid() where private.account_active() and private.has_role('lister') and private.c13_adult_confirmed()
+$;
+revoke all on function private.shop_actor() from public,anon,authenticated,service_role;
+grant execute on function private.shop_actor() to hh_shop_writer;
 -- account_active includes the invitation during the pilot and follows release/reclose.
 do $$
 declare t regclass;
 begin
  foreach t in array array['public.lister_progress'::regclass,'public.lister_storefronts'::regclass] loop
   execute format('create policy shop_writer_owner on %s for all to hh_shop_writer
-   using (user_id=auth.uid() and private.account_active() and private.has_role(''lister'') and private.c13_adult_confirmed())
-   with check (user_id=auth.uid() and private.account_active() and private.has_role(''lister'') and private.c13_adult_confirmed())',t);
+   using (user_id=private.shop_actor())
+   with check (user_id=private.shop_actor())',t);
  end loop;
 end$$;
 grant select(user_id,step),insert(user_id,step),update(step) on public.lister_progress to hh_shop_writer;
@@ -129,7 +133,7 @@ create function public.save_shop(p_revision integer,p_updated_at timestamptz,p_f
   p_final boolean,p_onboarding boolean) returns integer
 language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=private.shop_actor();
   rev integer;
   stamp timestamptz;
   previous_logo text;
@@ -137,7 +141,8 @@ declare
   charge numeric;
   next_step smallint;
 begin
-  if actor is null or p_final is null or p_onboarding is null or p_revision is null
+  if actor is null then raise insufficient_privilege using message='Active lister required'; end if;
+  if p_final is null or p_onboarding is null or p_revision is null
      or jsonb_typeof(p_fields) is distinct from 'object' or p_fields='{}'::jsonb
      or octet_length(p_fields::text)>16384
   then raise exception 'Invalid shop request'; end if;

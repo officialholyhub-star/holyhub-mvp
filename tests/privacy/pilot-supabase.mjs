@@ -10,6 +10,7 @@ function check(ok,label) {
   console.log('PASS '+label);
 }
 function data(response,step){
+  if(response.error && /^(permission denied for (schema|table|function)|new row violates row-level security policy for table) "?[a-z_]+"?$/.test(response.error.message)) console.error(response.error.message);
   if(response.error) throw Error('FAILED '+step+' '+String(response.error.code??response.error.status??'unknown').replace(/[^a-zA-Z0-9_-]/g,''));
   return response.data;
 }

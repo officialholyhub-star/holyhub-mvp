@@ -22,4 +22,11 @@ from private.pilot_invitations i
 where (i.expires_at <= now() or i.revoked_at is not null)
   and (exists(select from public.lister_progress p where p.user_id=i.user_id and p.shop_draft is not null)
     or exists(select from public.product_working_drafts d where d.user_id=i.user_id));
+-- After pilot-registration.sql. No link secrets or email addresses.
+select purpose,
+ count(*) filter(where claimed_at is null and expires_at<=now() and recipient is not null) as expired_to_minimize,
+ count(*) filter(where claimed_at is not null and completed_at is null) as reconcile_before_cleanup,
+ count(*) filter(where completed_at is not null or revoked_at is not null) as review_for_removal
+from private.pilot_links group by purpose;
+select count(*) as locked_after_reset from private.pilot_invitations where sessions_after='infinity';
 rollback;
